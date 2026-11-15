@@ -1,0 +1,57 @@
+{
+  "seed": 2026,
+  "herrmann": {
+    "rule": "N-experiment only, secseq == 0, split by groupid stratified by city",
+    "groups_dev": 112,
+    "groups_test": 118,
+    "subjects_dev": 448,
+    "subjects_test": 472,
+    "mean_contribution_by_period_dev": {
+      "1": 10.3,
+      "2": 10.59,
+      "3": 10.14,
+      "4": 9.95,
+      "5": 9.28,
+      "6": 8.39,
+      "7": 7.47,
+      "8": 7.45,
+      "9": 6.43,
+      "10": 4.45
+    },
+    "mean_contribution_by_period_test": {
+      "1": 10.55,
+      "2": 10.75,
+      "3": 11.11,
+      "4": 10.41,
+      "5": 10.07,
+      "6": 9.11,
+      "7": 8.53,
+      "8": 7.57,
+      "9": 6.54,
+      "10": 4.27
+    }
+  },
+  "fischbacher_gaechter": {
+    "rule": "split by idsubj stratified by idtyp",
+    "n_dev": 69,
+    "n_test": 71,
+    "type_counts_dev": {
+      "conditional_cooperator": 38,
+      "free_rider": 16,
+      "hump_shaped": 8,
+      "other": 7
+    },
+    "type_counts_test": {
+      "conditional_cooperator": 39,
+      "free_rider": 16,
+      "hump_shaped": 9,
+      "other": 7
+    },
+    "slope_check_max_abs_diff_vs_paper": 5.883055864686071e-08
+  },
+  "input_sha256": {
+    "herrmann_csv": "c37c4b66441e2f89b03e0b60be136c80325ea47a15281253c782e747143e76f7",
+    "fg_dta": "74ed905909518e0f9f3d75ebbbdde53dc55cc277a82a45a42d290d7909e67e86",
+    "fg2_dta": "64b21aea6d89a79e3d41d1dff320e1c66167f49ee55afb05db1c8c81b94701d1"
+  }
+}
