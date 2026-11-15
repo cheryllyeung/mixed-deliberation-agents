@@ -88,6 +88,12 @@ python scripts/split_human_data.py \
 python scripts/pool_rrr.py --labs data/human/rrr_rand2012/labs --out data/splits/rrr_rand2012_pooled.csv --check
 ```
 
+Human comparisons follow each study's protocol. For the RRR data that means participants aged 18–34
+only (ITT N = 3596, compliant-only N = 2278; `pool_rrr.py --check` prints these numbers). The pooled
+time-pressure effect in that sample is −0.80 pp (ITT) and +8.66 pp (compliant only); the published
+−0.37 pp is a lab-weighted meta-analytic estimate. Without the age rule (all ages, N = 3669) the pooled
+figures are −0.74 pp and +8.72 pp; these are not used.
+
 `*_test.csv` files are not opened before `git tag v1.0-frozen` (27 Nov 2026). Pilots and tuning use
 the dev splits only.
 

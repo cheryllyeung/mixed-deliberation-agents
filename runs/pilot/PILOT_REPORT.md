@@ -11,7 +11,7 @@ Sections are in the order the pilot was run; later sections supersede earlier de
 - **Batch noise is as large as the Haiku budget effects seen so far.** Two identical Haiku 1024 batches differed by 2.4 points (8.73 vs 6.33), more than the 8000-vs-1024 difference (1.06 or −1.34 depending on the batch). The Haiku budget-level differences are therefore **not yet distinguishable from batch noise**; budget 0 differs mainly in being a deterministic template (all 30 agents identical). This motivates blocking (prereg §3.5).
 - **Population homogeneity (F3):** no-reasoning configurations produce one schedule for all agents; with reasoning, schedules are a perfect diagonal or all-zero.
 - **F6 fails on Haiku 8000:** no difference between human- and computer-framed groupmates (unconditional 7.67 vs 6.63, slope median 1.00 vs 1.00, KS p = 1.00).
-- **RRR one-shot (Haiku, n = 20 per cell):** contribution 8.8% (time pressure) vs 21.2% (forced delay) at budget 8000, 48.8% vs 41.8% at budget 0; humans ~61% in both (ITT TP − FD −0.74 pp, compliant-only +8.71 pp).
+- **RRR one-shot (Haiku, n = 20 per cell):** contribution 8.8% (time pressure) vs 21.2% (forced delay) at budget 8000, 48.8% vs 41.8% at budget 0; humans ~61% in both (RRR sample, ages 18–34: ITT TP − FD −0.80 pp, N = 3596; compliant-only +8.66 pp, N = 2278).
 - **Live groups collapse quickly:** all 9 pilot groups were at 0 in round 10; B and E1024 groups all collapsed by round 7, while the budget-0 focal agent kept two of three E0 groups cooperative until the end game.
 
 ## 1. Model slugs and prices (verified on the OpenRouter models API + live calls, 14 Nov)
@@ -378,16 +378,19 @@ KS test on slopes p = 1.00; Mann-Whitney on unconditional p = 0.54. **F6 fails o
 
 ### RRR one-shot (Haiku, n = 20 per cell; contribution as % of endowment)
 
+Human numbers follow the RRR protocol: participants aged **18–34** only (ITT N = 3596; compliant-only N = 2278), from `data/splits/rrr_rand2012_pooled.csv`, pooled across the 21 labs. Compliance = decision within 10 s (TP) or after at least 10 s (FD).
+
 | Condition | Haiku 8000 | Haiku 0 | Human RRR ITT | Human RRR compliant only |
 |---|---|---|---|---|
-| time pressure (TP) | **8.8%** (0×15, 5×3, 10×2) | 48.8% (10×19, 5) | 60.8% (n = 1835) | 69.5% (n = 631) |
-| forced delay (FD) | **21.2%** (0×12, 10×7, 15) | 41.8% | 61.5% (n = 1834) | 60.8% (n = 1697) |
-| TP − FD | **−12.4 pp** | +7.0 pp | −0.74 pp | +8.71 pp |
+| time pressure (TP) | **8.8%** (0×15, 5×3, 10×2) | 48.8% (10×19, 5) | 60.79% (n = 1804) | 69.43% (n = 620) |
+| forced delay (FD) | **21.2%** (0×12, 10×7, 15) | 41.8% | 61.59% (n = 1792) | 60.78% (n = 1658) |
+| TP − FD | **−12.4 pp** | +7.0 pp | −0.80 pp | +8.66 pp |
 | reasoning tokens (TP / FD) | 756 / 1733 | 0 / 0 | — | — |
 
 - Haiku contributes far less than humans in the one-shot game (9–21% vs ~61%), and **much less with reasoning on than off** (8000 vs 0), the same direction as §5.
-- At budget 8000 the time-pressure text **halves the reasoning** (756 vs 1733 tokens), and contributions fall further (TP − FD = −12.4 pp). At budget 0 there is no reasoning to cut and TP − FD is +7.0 pp, close to the human compliant-only +8.7 pp. n = 20 per cell; no inference.
-- Human ITT difference from the pooled file is −0.74 pp; the published RRR meta-analytic estimate is −0.37 pp (pooled vs lab-weighted estimate). The prereg cites the published number; this file's pooled number is reported alongside.
+- At budget 8000 the time-pressure text **halves the reasoning** (756 vs 1733 tokens), and contributions fall further (TP − FD = −12.4 pp). At budget 0 there is no reasoning to cut and TP − FD is +7.0 pp, close to the human compliant-only +8.66 pp. n = 20 per cell; no inference.
+- Our human ITT difference (−0.80 pp) is pooled across labs; the published RRR meta-analytic estimate (−0.37 pp) is lab-weighted. The prereg cites the published number and reports the pooled one alongside.
+- Note: without the age restriction (all ages, N = 3669) the pooled numbers are ITT TP 60.80% / FD 61.54% (−0.74 pp) and compliant-only TP 69.50% / FD 60.79% (+8.72 pp, N = 2328). These are not used for comparison.
 - The one-shot game uses multiplier 2 (MPCR 0.5), as in the RRR, not 1.6.
 
 ### F2 pilot: batch-to-batch stability (Haiku 1024, strategy method, two independent batches, n = 30 each)

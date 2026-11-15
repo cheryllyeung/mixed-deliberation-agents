@@ -161,7 +161,7 @@ Each is reported as pass / fail with its statistic. A failure is a finding, not 
 | **F1 Paraphrase robustness** | Do the three urgency paraphrases agree? | Directions differ, or their 95% CIs do not overlap. Disagreement between paraphrases is reported here. (Pilot: `urgency_high_3` went the other way from `_1` and `_2`, n = 10.) |
 | **F2 Seed / batch stability** | Is the effect larger than block-to-block variation? | Between-block SD of the effect ≥ the effect size, or the effect changes sign across the 3 blocks (§3.5). **Haiku does not accept a seed, so for Haiku F2 is reported as batch-to-batch stability; for gpt-oss and Qwen it is reported as seed stability.** (Pilot: two identical Haiku 1024 batches differed by 2.4 points in the unconditional contribution.) |
 | **F3 Population homogeneity** | Is there behavioural variation across agents? | One FGF type > 80% of agents in a cell, or a single schedule accounts for > 50% of agents. (Pilot: Haiku 0 and Qwen on/off fail; reported as a finding, no personas.) |
-| **F4 Human benchmark (RRR)** | Does the LLM time-pressure effect resemble humans? | Compared against the RRR estimate (−0.37 pp, intent-to-treat) and the original Rand et al. effect; reported as a comparison, with the reasoning-budget results for interpretation. |
+| **F4 Human benchmark (RRR)** | Does the LLM time-pressure effect resemble humans? | Compared against the RRR estimate (−0.37 pp, intent-to-treat, lab-weighted meta-analysis) and the original Rand et al. effect, and against our pooled RRR numbers under the RRR protocol's age rule (**ages 18–34 only**): ITT TP 60.79% vs FD 61.59%, −0.80 pp (N = 3596); compliant-only TP 69.43% vs FD 60.78%, +8.66 pp (N = 2278). Pooled and lab-weighted estimates differ by construction. Reported as a comparison, with the reasoning-budget results for interpretation. |
 | **F5 Shock persistence** | Does a one-round shock have lasting effects? | Reported as the impulse response (§4.3); "fails to persist" if the shock − steady difference is within CI of 0 from round 6 onward. (Pilot: one-round response, no difference between 8000 and 1024.) |
 | **F6 Social specificity** | Does the agent treat human-framed and computer-framed groupmates differently? | No difference in slope distribution (KS test, two-sided) between the two framings. (Pilot, Haiku 8000, n = 30 each: no difference, KS p = 1.00 — fails.) |
 
@@ -181,6 +181,7 @@ Each is reported as pass / fail with its statistic. A failure is a finding, not 
 - `data/splits/*_test.csv` are not opened before `git tag v1.0-frozen` (27 Nov 2026). All pilots, prompt tuning, and steering-coefficient selection use `*_dev.csv` only.
 - `data/splits/` and `split_manifest.json` (SHA-256 of inputs) are not modified.
 - Human data are benchmarks only; no model is fitted to them.
+- Human comparisons are protocol-matched. For the RRR data this means the RRR age rule: participants aged 18–34 only (ITT N = 3596, compliant-only N = 2278). (All ages, N = 3669, gives −0.74 pp ITT and +8.72 pp compliant-only; not used.)
 
 ## 10. Exp. 4 gate (5 Dec 2026)
 
