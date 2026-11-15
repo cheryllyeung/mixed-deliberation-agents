@@ -1,0 +1,1 @@
+Note on the interface. Your decision is entered through a standard text field that accepts whole numbers only. After submission the results appear on the next screen.

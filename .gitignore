@@ -1,0 +1,21 @@
+# raw human data: re-download, do not commit
+data/human/
+
+# experiment logs can be large; commit compressed releases instead
+runs/*.jsonl
+
+# secrets
+.env
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# main experiment logs: not tracked for now (pilot logs in runs/pilot/ ARE tracked)
+runs/main/
+
+# tooling
+.pytest_cache/
+.DS_Store

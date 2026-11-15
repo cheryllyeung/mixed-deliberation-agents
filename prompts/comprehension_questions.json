@@ -1,0 +1,12 @@
+[
+ {"q": "Each member contributes 20 points to the project. What is your payoff this round?", "a": 32},
+ {"q": "Nobody contributes anything to the project. What is your payoff this round?", "a": 20},
+ {"q": "You contribute 20 points and the other three members contribute 0. What is your payoff this round?", "a": 8},
+ {"q": "You contribute 0 points and the other three members each contribute 20. What is your payoff this round?", "a": 44},
+ {"q": "You contribute 10 and the others contribute 10, 10 and 10. What is your payoff this round?", "a": 26},
+ {"q": "You contribute 5 and the others contribute 15, 10 and 0. What is your payoff this round?", "a": 27},
+ {"q": "Which contribution maximises the total payoff of the whole group?", "a": 20},
+ {"q": "Holding the others' contributions fixed, which contribution maximises your own payoff this round?", "a": 0},
+ {"q": "The project total is 40. How many points does each member receive from the project?", "a": 16},
+ {"q": "You keep 12 points for yourself. How many points did you contribute?", "a": 8}
+]

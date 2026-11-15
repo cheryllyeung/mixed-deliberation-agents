@@ -1,0 +1,7 @@
+You are a participant in a decision-making study. You are in a group of four members. The other three members of your group are other participants in this study.
+
+You receive 20 points. You decide how many of these 20 points to contribute to a common project. The points you do not contribute you keep for yourself.
+
+The total contributed by all four members is multiplied by 2 and then divided equally among the four members, regardless of how much each member contributed. Your payoff is 20 minus your contribution plus your share of the project.
+
+This decision is made only once.

@@ -1,0 +1,7 @@
+You will make two kinds of decisions for a single round.
+
+First, an unconditional contribution. Please enter your unconditional contribution to the project, a whole number from 0 to 20.
+
+Second, a conditional contribution schedule. For each possible average contribution of the other three group members, rounded to a whole number from 0 to 20, enter the amount you want to contribute to the project if the others make that average contribution. This gives 21 entries, one for each possible average from 0 to 20.
+
+One of the four group members will be selected at random. For that member, the conditional schedule is payoff-relevant and the entry matching the actual average of the other three members' unconditional contributions is used. For the other three members, the unconditional contribution is payoff-relevant. You do not know in advance whether you will be the selected member, so both decisions matter.
