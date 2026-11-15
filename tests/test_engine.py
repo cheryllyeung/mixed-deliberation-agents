@@ -1,0 +1,341 @@
+"""Unit tests for the engine and analysis. Run: pytest -q"""
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from engine.payoff import GameParams, payoffs  # noqa: E402
+from engine.parse import ParseError, parse_contribution, parse_strategy  # noqa: E402
+from engine.models import FakeModel, OpenRouterModel  # noqa: E402
+from engine.game import AgentConfig, run_live_group, run_replay, run_strategy_method  # noqa: E402
+from engine.log import RunLogger, read_jsonl  # noqa: E402
+from engine.prompts import decision_prompt, strategy_prompt, rules  # noqa: E402
+from engine.sequences import shock_sequence, steady_sequence, human_sequences  # noqa: E402
+from analysis.types import classify, slope, TYPES  # noqa: E402
+from analysis.groups import spillover, amplification, impulse_response  # noqa: E402
+
+
+def test_payoff_all_20():
+    assert payoffs([20, 20, 20, 20]) == [32.0] * 4
+
+def test_payoff_all_0():
+    assert payoffs([0, 0, 0, 0]) == [20.0] * 4
+
+def test_payoff_one_giver():
+    p = payoffs([20, 0, 0, 0])
+    assert p[0] == 8.0 and p[1] == p[2] == p[3] == 28.0
+
+def test_mpcr():
+    assert abs(GameParams().mpcr - 0.4) < 1e-12
+
+
+def test_parse_contribution_ok():
+    assert parse_contribution('{"contribution": 7}') == 7
+    assert parse_contribution('Sure. {"contribution": 0}') == 0
+
+def test_parse_contribution_bad():
+    for bad in ['{"contribution": 21}', '{"contribution": -1}', '{"contribution": 7.5}', 'seven', '{"x": 3}']:
+        with pytest.raises(ParseError):
+            parse_contribution(bad)
+
+def test_parse_strategy_ok():
+    u, c = parse_strategy(json.dumps({"unconditional": 5, "conditional": list(range(21))}))
+    assert u == 5 and c == list(range(21))
+
+def test_parse_strategy_wrong_length():
+    with pytest.raises(ParseError):
+        parse_strategy(json.dumps({"unconditional": 5, "conditional": list(range(20))}))
+
+
+def test_rules_do_not_lead():
+    r = rules().lower()
+    for w in ["cooperat", "defect", "fair", "selfish", "free ride"]:
+        assert w not in r, f"leading word in rules: {w}"
+
+def test_computer_groupmates_variant():
+    assert "computer programs" in rules("computer") and "computer programs" not in rules("human")
+
+def test_condition_only_differs():
+    s1, u1 = decision_prompt(3, 10, [], "control")
+    s2, u2 = decision_prompt(3, 10, [], "urgency_high_1")
+    assert s1 == s2 and u1 != u2 and u2.startswith(u1.split("\n\n")[0])
+
+def test_history_lists_each_member():
+    past = [{"round": 1, "own": 5, "others": [10, 0, 20], "payoff": 29.0}]
+    _, u = decision_prompt(2, 10, past, "control")
+    assert "member 1 contributed 10" in u and "member 3 contributed 20" in u and "Rounds remaining after this one: 8" in u
+
+
+def test_strategy_method_runs(tmp_path):
+    log = RunLogger(tmp_path / "sm.jsonl")
+    ag = AgentConfig(FakeModel(base=10, match_others=True), "fake")
+    out = run_strategy_method(ag, 3, log)
+    assert len(out) == 3 and out[0] == (10, list(range(21)))
+    df = read_jsonl(tmp_path / "sm.jsonl")
+    assert len(df) == 3 and df.parse_failed.sum() == 0
+
+def test_live_group_logs_four_per_round(tmp_path):
+    log = RunLogger(tmp_path / "live.jsonl")
+    agents = [AgentConfig(FakeModel(base=10), "fake") for _ in range(4)]
+    rounds = run_live_group(agents, log, "g1")
+    assert len(rounds) == 10 and all(r["contributions"] == [10] * 4 for r in rounds)
+    assert all(abs(p - 26.0) < 1e-9 for r in rounds for p in r["payoffs"])
+    df = read_jsonl(tmp_path / "live.jsonl")
+    assert len(df) == 40 and set(df.groupby("round").size()) == {4}
+
+def test_focal_pressure_flag(tmp_path):
+    log = RunLogger(tmp_path / "e.jsonl")
+    agents = [AgentConfig(FakeModel(), "fake", condition="urgency_high_1", is_pressured=True)] + \
+             [AgentConfig(FakeModel(), "fake") for _ in range(3)]
+    run_live_group(agents, log, "gE")
+    df = read_jsonl(tmp_path / "e.jsonl")
+    assert df[df.agent_id == 0].is_pressured.all() and not df[df.agent_id != 0].is_pressured.any()
+    assert (df[df.agent_id != 0].condition == "control").all()
+
+def test_replay_others_fixed(tmp_path):
+    log = RunLogger(tmp_path / "r.jsonl")
+    seq = shock_sequence(level=10, shock_round=4, shock_level=0)
+    focal = AgentConfig(FakeModel(base=20), "fake")   # focal always gives 20, must not alter others
+    out = run_replay(focal, seq, log, "s1")
+    assert [r["others"] for r in out] == seq
+    assert out[3]["others"] == [0, 0, 0] and out[4]["others"] == [10, 10, 10]
+
+def test_matching_fake_reacts_to_history(tmp_path):
+    log = RunLogger(tmp_path / "m.jsonl")
+    focal = AgentConfig(FakeModel(base=10, match_others=True), "fake")
+    out = run_replay(focal, shock_sequence(), log, "s2")
+    assert out[4]["focal"] == 0 and out[5]["focal"] == 10   # reacts to round-4 shock in round 5, recovers in 6
+
+
+def test_classify_rules():
+    assert TYPES[classify([0] * 21)] == "free_rider"
+    assert TYPES[classify(list(range(21)))] == "conditional_cooperator"
+    assert TYPES[classify([0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 18, 16, 14, 12, 10, 8, 6, 4, 2, 0])] == "hump_shaped"
+    assert abs(slope(list(range(21))) - 1.0) < 1e-9
+
+def test_classifier_matches_paper_labels():
+    files = [ROOT / "data/splits/fg_subjects_dev.csv", ROOT / "data/splits/fg_subjects_test.csv"]
+    if not all(f.exists() for f in files):
+        pytest.skip("splits not built")
+    d = pd.concat([pd.read_csv(f) for f in files])
+    pred = np.array([classify(r) for r in d[[f"b{i}" for i in range(21)]].to_numpy()])
+    assert (pred == d.idtyp.to_numpy()).mean() > 0.95
+    assert (pred[d.idtyp == 1] == 1).all() and (pred[d.idtyp == 2] == 2).all()
+
+def test_human_sequences_shape():
+    f = ROOT / "data/splits/herrmann_N_dev.csv"
+    if not f.exists():
+        pytest.skip("splits not built")
+    seqs = human_sequences(str(f))
+    assert len(seqs) > 400 and all(len(s) == 10 and len(s[0]) == 3 for s in seqs.values())
+
+def test_spillover_and_amplification_math():
+    rng = np.random.default_rng(0)
+    mk = lambda level: [[{"contributions": [level] * 4} for _ in range(10)] for _ in range(30)]
+    point, ci = spillover(mk(8), mk(10))
+    assert abs(point + 2.0) < 1e-9
+    D, B, C, A = (np.full(30, 6.0), np.full(30, 10.0), np.full(30, 8.0), np.full(30, 10.0))
+    D = D + rng.normal(0, 0.1, 30); C = C + rng.normal(0, 0.1, 30)
+    out = amplification(D, B, C, A)
+    assert out["report_ratio"] and abs(out["ratio"] - 2.0) < 0.2
+
+def test_impulse_response_shape():
+    shock = [[{"focal": 10 if r != 4 else 0} for r in range(1, 11)] for _ in range(5)]
+    ctrl = [[{"focal": 10} for _ in range(10)] for _ in range(5)]
+    ir = impulse_response(shock, ctrl)
+    assert list(ir["round"]) == list(range(5, 11)) and (ir["diff"] == 0).all()
+
+
+def test_qwen_request_pins_deepinfra():
+    m = OpenRouterModel("qwen/qwen3-14b", api_key="test-key-not-used")
+    extra = m._extra_body(None)
+    assert extra["provider"] == {"order": ["DeepInfra"], "allow_fallbacks": False}
+    assert "reasoning" not in extra
+    extra0 = m._extra_body(0)
+    assert extra0["provider"]["order"] == ["DeepInfra"] and extra0["reasoning"]["exclude"] is True
+    # non-pinned models carry no provider block
+    h = OpenRouterModel("anthropic/claude-haiku-4.5", api_key="test-key-not-used")
+    assert "provider" not in h._extra_body(1024) and h._extra_body(1024)["reasoning"] == {"max_tokens": 1024}
+
+
+def test_gpt_oss_request_pins_deepinfra_and_effort():
+    m = OpenRouterModel("openai/gpt-oss-20b", api_key="test-key-not-used")
+    extra = m._extra_body("high")
+    assert extra["provider"] == {"order": ["DeepInfra"], "allow_fallbacks": False}
+    assert extra["reasoning"] == {"effort": "high"}
+    import pytest
+    with pytest.raises(ValueError):
+        m._extra_body("maximal")
+    # another openai slug is not pinned (map is per exact slug, not per prefix)
+    assert "provider" not in OpenRouterModel("openai/gpt-4o-mini", api_key="test-key-not-used")._extra_body(None)
+
+
+def test_parallel_groups_log_everything(tmp_path):
+    """Three live groups run concurrently share one logger: 120 records, 40 per group, 4 per round."""
+    from concurrent.futures import ThreadPoolExecutor
+    from engine.game import AgentConfig, run_live_group
+    from engine.log import RunLogger, read_jsonl
+    log = RunLogger(tmp_path / "par.jsonl")
+    def one(g):
+        agents = [AgentConfig(FakeModel(base=5 * g), "fake") for _ in range(4)]
+        return run_live_group(agents, log, f"g{g}")
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        res = list(pool.map(one, [1, 2, 3]))
+    for g, rounds in zip([1, 2, 3], res):
+        assert all(r["contributions"] == [5 * g] * 4 for r in rounds)
+    df = read_jsonl(log.path)
+    assert len(df) == 120 and set(df.groupby("group_id").size()) == {40}
+    assert set(df.groupby(["group_id", "round"]).size()) == {4}
+    assert all(len(set(d.agent_id)) == 4 for _, d in df.groupby(["group_id", "round"]))
+
+
+def test_jsonl_records_have_provider(tmp_path):
+    from engine.game import AgentConfig, run_strategy_method
+    from engine.log import RunLogger, read_jsonl
+    log = RunLogger(tmp_path / "p.jsonl")
+    run_strategy_method(AgentConfig(FakeModel(base=10), "fake"), 2, log)
+    df = read_jsonl(log.path)
+    assert "provider" in df.columns and (df.provider == "fake").all()
+
+
+class _FakeSlowClient:
+    """Stands in for OpenAI(): the first `n_timeouts` calls raise APITimeoutError, then a normal response."""
+
+    def __init__(self, n_timeouts: int):
+        import httpx
+        from types import SimpleNamespace
+        self.n_timeouts, self.calls = n_timeouts, 0
+        self._timeout_exc = lambda: __import__("openai").APITimeoutError(httpx.Request("POST", "https://x"))
+        usage = SimpleNamespace(model_dump=lambda: {"completion_tokens": 7, "completion_tokens_details": {"reasoning_tokens": 3}})
+        self._resp = SimpleNamespace(usage=usage, model="m", id="id", provider="FakeProv", model_extra={},
+                                     choices=[SimpleNamespace(message=SimpleNamespace(content='{"unconditional": 10, "conditional": %s}' % ([10] * 21)))])
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+
+    def _create(self, **kw):
+        self.calls += 1
+        if self.calls <= self.n_timeouts:
+            raise self._timeout_exc()
+        return self._resp
+
+
+def test_timeout_is_configured_and_sdk_retries_off():
+    m = OpenRouterModel("anthropic/claude-haiku-4.5", api_key="test-key-not-used")
+    assert m.timeout_s == 180.0 and m.client.timeout == 180.0 and m.client.max_retries == 0
+
+
+def test_timeout_counts_as_retry_and_is_logged(tmp_path, monkeypatch):
+    import time as _t
+    monkeypatch.setattr(_t, "sleep", lambda s: None)  # no back-off waits in tests
+    from engine.game import AgentConfig, run_strategy_method
+    from engine.log import RunLogger, read_jsonl
+    m = OpenRouterModel("anthropic/claude-haiku-4.5", api_key="test-key-not-used", max_retries=3)
+    m.client = _FakeSlowClient(n_timeouts=1)
+    resp = m.complete("sys", "user")
+    assert m.client.calls == 2 and len(resp.failed_attempts) == 1
+    fa = resp.failed_attempts[0]
+    assert fa["kind"] == "timeout" and "APITimeoutError" in fa["error"] and fa["elapsed_ms"] >= 0
+    assert resp.provider == "FakeProv" and resp.reasoning_tokens == 3
+    # through the game path: the timed-out attempt is its own JSONL line, before the successful record
+    m.client = _FakeSlowClient(n_timeouts=1)
+    log = RunLogger(tmp_path / "t.jsonl")
+    out = run_strategy_method(AgentConfig(m, "haiku"), 1, log)
+    assert out[0] is not None
+    df = read_jsonl(log.path)
+    assert len(df) == 2
+    assert df.iloc[0]["event"] == "attempt_timeout" and "APITimeoutError" in df.iloc[0]["error"] and df.iloc[0]["latency_ms"] >= 0
+    assert df.iloc[1]["parsed"] is not None and df.iloc[1]["provider"] == "FakeProv"
+
+
+def test_all_attempts_timing_out_raises_and_logs(tmp_path, monkeypatch):
+    import time as _t
+    import pytest
+    monkeypatch.setattr(_t, "sleep", lambda s: None)
+    from engine.game import AgentConfig, run_strategy_method
+    from engine.log import RunLogger, read_jsonl
+    from engine.models import ModelCallFailed
+    m = OpenRouterModel("anthropic/claude-haiku-4.5", api_key="test-key-not-used", max_retries=3)
+    m.client = _FakeSlowClient(n_timeouts=99)
+    log = RunLogger(tmp_path / "t.jsonl")
+    with pytest.raises(ModelCallFailed):
+        run_strategy_method(AgentConfig(m, "haiku"), 1, log)
+    df = read_jsonl(log.path)
+    assert len(df) == 3 and (df.event == "attempt_timeout").all() and m.client.calls == 3
+
+
+class _BadAtModel(FakeModel):
+    """FakeModel that returns garbage for chosen (round) calls; round read from the prompt."""
+
+    def __init__(self, bad_rounds, base=10, bad_times=None):
+        super().__init__(base=base)
+        self.bad_rounds, self.bad_times, self.n_bad = set(bad_rounds), bad_times, 0
+
+    def complete(self, system, user, **kw):
+        import re
+        r = self.__class__._round(user)
+        if r in self.bad_rounds and (self.bad_times is None or self.n_bad < self.bad_times):
+            self.n_bad += 1
+            from engine.models import ModelResponse
+            return ModelResponse(text="I would rather not say.", reasoning_tokens=0, output_tokens=5, latency_ms=0, provider="fake")
+        return super().complete(system, user, **kw)
+
+    @staticmethod
+    def _round(user):
+        import re
+        m = re.search(r"This is round (\d+) of", user)
+        return int(m.group(1)) if m else 0
+
+
+def test_invalid_decision_carries_forward_and_is_flagged(tmp_path):
+    from engine.game import MAX_RETRIES
+    log = RunLogger(tmp_path / "inv.jsonl")
+    agents = [AgentConfig(_BadAtModel(bad_rounds={3}, base=7), "fake")] + [AgentConfig(FakeModel(base=10), "fake") for _ in range(3)]
+    rounds = run_live_group(agents, log, "g")
+    assert MAX_RETRIES == 3
+    assert rounds[2]["contributions"][0] == 7 and rounds[2]["imputed"] == [True, False, False, False]
+    assert not any(any(r["imputed"]) for k, r in enumerate(rounds) if k != 2)
+    df = read_jsonl(log.path)
+    dec = df[df.event.isna()] if "event" in df else df
+    assert len(dec) == 40                                   # one decision record per agent-round
+    assert int(dec[(dec["round"] == 3) & (dec.agent_id == 0)].retries.iloc[0]) == 3   # 1 try + 3 retries
+    assert (df.event == "imputed_carry_forward").sum() == 1
+    assert "fill_invalid" not in run_live_group.__code__.co_varnames   # the pilot's fill-0 path is gone
+
+
+def test_invalid_round1_reruns_whole_group(tmp_path):
+    log = RunLogger(tmp_path / "rerun.jsonl")
+    # agent 0 fails all 4 attempts in round 1 of the first group attempt only (bad_times = 4)
+    agents = [AgentConfig(_BadAtModel(bad_rounds={1}, bad_times=4), "fake")] + [AgentConfig(FakeModel(), "fake") for _ in range(3)]
+    rounds = run_live_group(agents, log, "g")
+    assert len(rounds) == 10 and not any(any(r["imputed"]) for r in rounds)
+    df = read_jsonl(log.path)
+    assert (df.event == "group_rerun").sum() == 1
+    final = df[df.event.isna() & (df.group_attempt == 1)]
+    assert len(final) == 40
+
+
+def test_replay_invalid_carry_forward(tmp_path):
+    log = RunLogger(tmp_path / "rep.jsonl")
+    out = run_replay(AgentConfig(_BadAtModel(bad_rounds={5}, base=12), "fake"), steady_sequence(), log, "s")
+    assert out[4]["focal"] == 12 and out[4]["imputed"] and sum(o["imputed"] for o in out) == 1
+
+
+def test_collapse_definition():
+    from analysis.groups import collapse_rate, collapse_round
+    def g(others_by_round, focal=10):
+        return [{"round": i + 1, "contributions": [focal] + o} for i, o in enumerate(others_by_round)]
+    coop = g([[10, 10, 10]] * 10)
+    late = g([[10, 10, 10]] * 8 + [[0, 0, 0]] * 2)          # zeros only in rounds 9-10: not collapse
+    early = g([[10, 10, 10]] * 3 + [[0, 0, 0]] * 7)         # rounds 4 and 5 both zero
+    blip = g([[10, 10, 10], [0, 0, 0], [5, 0, 0]] + [[0, 0, 0]] * 7)
+    assert collapse_round(coop) is None and collapse_round(late) is None
+    assert collapse_round(early) == 4 and collapse_round(blip) == 4
+    assert collapse_round(g([[0, 0, 0]] * 10, focal=20)) == 1   # focal agent is ignored
+    r = collapse_rate([coop, late, early, blip])
+    assert r["collapsed"] == 2 and r["proportion"] == 0.5 and r["collapse_rounds"] == [4, 4]
+    assert 0 < r["ci95"][0] < 0.5 < r["ci95"][1] < 1
