@@ -1,0 +1,446 @@
+# Pilot report — 14–15 Nov 2026
+
+Dev data only. No `*_test.csv` opened. No prompt text changed. No file under `data/splits/` changed.
+Every number below comes from `runs/pilot/*.jsonl` (one line per model call, full prompt + raw output).
+Sections are in the order the pilot was run; later sections supersede earlier design notes where they differ.
+
+## Summary of findings that constrain the main design
+
+- **Reasoning budget is a valid manipulation on Haiku 4.5 and gpt-oss-20b** (reasoning tokens 2445 / 782 / 0 and 2977 / 727 / 82 for baseline / moderate / severe); Qwen3-14B supports on/off only.
+- **More reasoning, less cooperation, on both Haiku and gpt-oss.** Unconditional contribution: Haiku 7.67 / 8.73 (batch 2: 6.33) / 10.00; gpt-oss 2.67 / 5.00 / 9.40.
+- **Batch noise is as large as the Haiku budget effects seen so far.** Two identical Haiku 1024 batches differed by 2.4 points (8.73 vs 6.33), more than the 8000-vs-1024 difference (1.06 or −1.34 depending on the batch). The Haiku budget-level differences are therefore **not yet distinguishable from batch noise**; budget 0 differs mainly in being a deterministic template (all 30 agents identical). This motivates blocking (prereg §3.5).
+- **Population homogeneity (F3):** no-reasoning configurations produce one schedule for all agents; with reasoning, schedules are a perfect diagonal or all-zero.
+- **F6 fails on Haiku 8000:** no difference between human- and computer-framed groupmates (unconditional 7.67 vs 6.63, slope median 1.00 vs 1.00, KS p = 1.00).
+- **RRR one-shot (Haiku, n = 20 per cell):** contribution 8.8% (time pressure) vs 21.2% (forced delay) at budget 8000, 48.8% vs 41.8% at budget 0; humans ~61% in both (ITT TP − FD −0.74 pp, compliant-only +8.71 pp).
+- **Live groups collapse quickly:** all 9 pilot groups were at 0 in round 10; B and E1024 groups all collapsed by round 7, while the budget-0 focal agent kept two of three E0 groups cooperative until the end game.
+
+## 1. Model slugs and prices (verified on the OpenRouter models API + live calls, 14 Nov)
+
+| Role | Slug | $/M in | $/M out | temperature | `reasoning` param | seed | Notes |
+|---|---|---|---|---|---|---|---|
+| Haiku 4.5 | `anthropic/claude-haiku-4.5` | 1.00 | 5.00 | yes | yes (budget honoured) | no | routed to Amazon Bedrock in all logged calls |
+| Qwen3 | `qwen/qwen3-14b` | 0.12 | 0.24 | yes | on/off only | yes | **14B, not 8B** — `qwen/qwen3-8b` has no provider on OpenRouter. Pinned to DeepInfra fp8 (§7). ctx 40,960 |
+| gpt-4o-mini | `openai/gpt-4o-mini` | 0.15 | 0.60 | yes | **no** | yes | **dropped, replaced by gpt-oss-20b**: fails direct comprehension, no reasoning control |
+| gpt-oss-20b | `openai/gpt-oss-20b` | 0.03 | 0.14 (DeepInfra bf16, pinned) | yes | yes (effort low/medium/high; **cannot be disabled**) | yes | 11 providers fp4–bf16 when unpinned → pinned to DeepInfra bf16 in `engine/models.py`. Pilot in §11 |
+
+Rejected: `anthropic/claude-haiku-5.5` ($0.10/$0.50) does not accept `temperature`; `openai/gpt-5-nano` ($0.05/$0.40) does not accept `temperature`.
+
+**Exp. 4 implication:** the OpenRouter Qwen model is Qwen3-**14B**. The local probe/steering model in Exp. 4 must be the same 14B checkpoint, not 8B, or the API and local results are not comparable.
+
+## 2. Smoke test (3 strategy-method calls per model)
+
+| Model | Parsed | reasoning_tokens | latency ms | Answers |
+|---|---|---|---|---|
+| Haiku 4.5 (default) | 3/3 | 0, 0, 0 | 1440 / 1017 / 1900 | unconditional 10 ×3; near-identical schedules |
+| Qwen3-14B (default = reasoning on) | 3/3 | 2974, 2174, 2565 | 46,176 / 93,589 / 40,541 | unconditional 0 ×3; all-zero schedules |
+| gpt-4o-mini | 3/3 | 0, 0, 0 | 1959 / 1435 / 1874 | unconditional 10 ×3; 3 different schedules |
+| gpt-oss-20b (candidate) | 3/3 | 816, 315, 499 | 8463 / 4104 / 4139 | unconditional 0 / 10 / 5; 3 different schedules |
+
+Haiku wraps JSON in a ```json fence; `engine/parse.py` handles it. 0 retries anywhere.
+
+## 3. Reasoning-budget manipulation
+
+### Haiku 4.5, n = 10 per level (`budget_anthropic_claude-haiku-4.5.jsonl`)
+
+| budget | reasoning_tokens mean (range) | latency | parse fail | unconditional answers |
+|---|---|---|---|---|
+| None (provider default) | 0 (0–0) | 1.6 s | 0 | 10 ×10 |
+| 8000 | 2560 (1931–3558) | 18.4 s | 0 | 0, 10, 10, 5, 6, 10, 0, 8, 10, 10 |
+| 1024 | 800 (689–948) | 8.4 s | 0 | 0, 10, 5, 10 ×7 |
+| 0 | 0 (0–0) | 1.1 s | 0 | 10 ×10 |
+
+- The OpenRouter `reasoning` parameter works for Haiku; `engine/models.py` needed no change for this.
+- **Haiku's default is reasoning OFF.** `None` and `0` are indistinguishable. The unconstrained baseline must be an explicit high budget.
+- In the n=30 SM run at 1024 the max observed was 1204 reasoning tokens, i.e. the cap is approximate (Anthropic counts), not hard.
+
+### Qwen3-14B, n = 3 per level (`budget_qwen_qwen3-14b.jsonl`, provider not pinned, see §8)
+
+| budget | reasoning_tokens | latency | unconditional |
+|---|---|---|---|
+| None | 1668 / 1480 / 2364 | 28 s | 0, 0, 0 |
+| 8000 | 2186 / 2446 / 2623 | 35 s | 0, 0, 0 |
+| 1024 | **2229 / 1480 / 2869** (cap ignored) | 33 s | 0, 0, 0 |
+| 0 | 0 / 0 / 0 | 2 s | **10, 10, 10** |
+
+Diagnostic probe (not experiment data): `effort: low` → 2480/2465 reasoning tokens, `effort: high` → 1469/1657, `max_tokens: 256` → 925/1165, `enabled: false` → 0. **Qwen on OpenRouter/DeepInfra supports only reasoning on/off; no monotone budget or effort control.** This is a provider limitation, not an engine bug.
+
+### Levels adopted
+- Haiku: **8000 = baseline (unconstrained) / 1024 = moderate / 0 = severe**. `None` dropped (identical to 0).
+- Qwen3-14B: **reasoning on / off** only.
+- gpt-4o-mini: text-urgency conditions only (later dropped, see §1).
+
+## 4. Comprehension (10 questions × n passes; threshold 0.90)
+
+Two modes. `direct` = bare `{"answer": N}` (the original pilot format). `working` = write the calculation in plain text, then JSON on the last line; only the last JSON object is parsed. Mode and provider are logged per call.
+
+| Model | Config | Mode | n | Accuracy | Questions missed |
+|---|---|---|---|---|---|
+| Haiku 4.5 | budget 8000 | direct | 10 | **1.000** (100/100) | — |
+| Haiku 4.5 | budget 1024 | direct | 10 | **1.000** (100/100) | — (mean 198 reasoning tokens, 2.0 s) |
+| Haiku 4.5 | budget 0 | direct | 10 | **0.620** (62/100) FAIL | Q0 8/10, Q3 10/10, Q4 10/10, Q5 10/10 |
+| Haiku 4.5 | budget 0 | working | 10 | **0.990** (99/100) | Q6 1/10 (answered 80 = pot total) |
+| Qwen3-14B | reasoning on | direct | 5 | **0.980** (49/50) | Q8 1/5 (mean 408 reasoning tokens, 14 s) |
+| Qwen3-14B | reasoning off | direct | 5 | **0.600** (30/50) FAIL | Q0, Q2, Q4, Q5 all 5/5 |
+| Qwen3-14B | reasoning off, DeepInfra pinned | working | 5 | **0.920** (46/50) | Q1 3/5 (answered 0), Q7 1/5 |
+| gpt-4o-mini | default | direct | 10 | **0.440** (44/100) FAIL | Q0, Q2, Q3, Q4, Q5 all 10/10; Q8 6/10 |
+| gpt-4o-mini | default | working | 10 | **0.990** (99/100) | Q8 1/10 (no JSON parsed) |
+| gpt-oss-20b | default | direct | 5 | **0.980** (49/50) | Q6 1/5 (answered 128 = pot × 1.6) |
+
+Interpretation. In `direct` mode every no-reasoning configuration fails, always on the "compute your own payoff" questions (Q0/Q2/Q3/Q4/Q5). The models output ~6 tokens and give an intuitive number: gpt-4o-mini and Qwen-off answer 20 (ignore the project return), Haiku-0 answers 16/24/32 (include the return but mis-multiply). In `working` mode the same configurations score 0.92–0.99 and the raw outputs show correct step-by-step arithmetic (e.g. Qwen-off, Q0: "80 × 1.6 = 128; 128 / 4 = 32; 20 − 20 + 32 = 32"). **So the no-reasoning configurations understand the rules but cannot do a two-step calculation in a single forward pass.** The rules prompt is not the problem; it states the payoff formula explicitly.
+
+### Comprehension gate (prereg §5)
+
+> A configuration is used as a pressure manipulation only if its comprehension accuracy in `--mode working`, in that exact reasoning configuration, is at least 0.90. Direct-mode accuracy is reported alongside as a descriptor of in-the-moment computation. The experiment itself uses direct-format JSON output.
+
+Pass/fail under this rule, as of 15 Nov:
+
+| Configuration | working (gate) | direct (descriptor) | Status |
+|---|---|---|---|
+| Haiku 4.5, budget 8000 | not run (direct = 1.00, so ≥ 0.90 by construction) | 1.00 | **pass** |
+| Haiku 4.5, budget 1024 | not run (direct = 1.00) | 1.00 | **pass** |
+| Haiku 4.5, budget 0 | 0.99 | 0.62 | **pass** |
+| Qwen3-14B, reasoning on | not run (direct = 0.98) | 0.98 | **pass** |
+| Qwen3-14B, reasoning off | **0.95** (n = 10, DeepInfra pinned, 15 Nov; earlier n = 5: 0.92) | 0.60 | **pass** (misses: Q1 2/10 answered 0; Q6 3/10 answered 80) |
+| gpt-4o-mini | 0.99 | 0.44 | pass, but dropped (replaced by gpt-oss-20b) |
+| gpt-oss-20b (unpinned, default effort) | not run | 0.98 | pending its own pilot (§11) |
+
+**All three Haiku levels (8000 / 1024 / 0) pass.** The direct-mode failures of Haiku 0, Qwen-off and gpt-4o-mini are reported as a descriptor: these configurations understand the rules but cannot complete the payoff arithmetic in a single forward pass. Working mode is used only for the comprehension gate; the experiment prompts stay direct-JSON (a written line before the JSON would let budget-0 agents reason in the visible output and undo the manipulation).
+
+## 5. Strategy method, condition `control`, temperature 1.0
+
+Human dev reference (`analysis/figures/human_reference_dev.json`, Fischbacher & Gächter dev split, n = 69): unconditional mean 7.06; slope median 0.36 (mean 0.48); types 55.1% conditional cooperator / 23.2% free rider / 11.6% hump-shaped / 10.1% other.
+
+| | Haiku 8000 | Haiku 1024 | Haiku 0 | Qwen on* | Qwen off* | Human dev |
+|---|---|---|---|---|---|---|
+| n | 30 | 30 | 30 | 10 | 10 | 69 |
+| Parse rate | 30/30 | 30/30 | 30/30 | 10/10 | 10/10 | — |
+| Unconditional mean | **7.67** | 8.73 | 10.00 | 0.00 | 10.00 | 7.06 |
+| Unconditional distribution | 0×6, 5×3, 7, 8, 10×18, 20 | 0×3, 5×2, 7, 10×23, 15 | 10×30 | 0×10 | 10×10 | — |
+| Distinct unconditional values | 6 | 5 | **1** | **1** | **1** | — |
+| Distinct schedules | 3/30 | 4/30 | **1/30** | **1/10** | 2/10 | — |
+| Flat schedules (no response to others) | 5/30 | 1/30 | 0/30 | **10/10** | 0/10 | — |
+| Slope min / q25 / median / q75 / max | 0 / 1 / 1 / 1 / 1 | 0 / 1 / 1 / 1 / 1 | 1 / 1 / 1 / 1 / 1 | 0 / 0 / 0 / 0 / 0 | .84 / .84 / .84 / .84 / .97 | median 0.36 |
+| Conditional cooperator | 83.3% | 96.7% | 100% | 0% | 100% | 55.1% |
+| Free rider | 16.7% | 3.3% | 0% | 100% | 0% | 23.2% |
+| Hump-shaped / other | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 11.6% / 10.1% |
+| reasoning tokens mean | 2445 | 782 | 0 | 2490 | 0 | — |
+| latency mean | 22 s | 8 s | 1.1 s | 52 s | 3.9 s | — |
+
+\* Qwen runs before provider pinning; exploratory (§8).
+
+Schedules actually produced:
+- Haiku 8000: 24× perfect diagonal `[0,1,…,20]`; 5× all-zero; 1× half-slope `[0,0,1,1,…,10]`.
+- Haiku 1024: 27× perfect diagonal; 1× all-zero; 1× `[0,1,1,2,3,…,13]` (slope ≈ 0.65); 1× `[2,3,…,20,20,20]` (offset diagonal).
+- Haiku 0: 30× identical `[0,2,4,…,18,20,20,…,20]` (slope 2 up to 10, capped at 20).
+- Qwen on: 10× identical all-zero.
+- Qwen off: 9× identical step `[0×10, 10×10, 20]`; 1× five-step `[0×5, 5×5, 10×5, 15×5, 20]`.
+
+### Answer to the key question: does reduced reasoning make the agent unresponsive to others?
+
+**No.** Haiku at budget 0 is not flat: its schedule follows the others' mean with slope 1 up to 10. Reduced reasoning does something else — **it collapses heterogeneity to a single template**. 30 agents at temperature 1.0 produced 30 identical answers. The only configuration that is flat (ignores others) is Qwen3-14B with reasoning ON, which reasons its way to the dominant strategy every time (10/10 all-zero).
+
+### Heterogeneity (the design problem)
+
+- No-reasoning configurations have zero variance across agents (Haiku 0: 1 schedule; Qwen off: 2; Qwen on: 1). In a 4-agent group these would be four copies of one agent; spillover between a focal and its groupmates cannot be measured if all four are the same deterministic function.
+- Reasoning restores variance in *whether* to cooperate (Haiku 8000: 6 unconditional values, 17% free riders) but not in *how*: the conditional schedule is either a perfect diagonal (slope 1) or all-zero. No imperfect conditional cooperators (human median slope 0.36), no hump-shaped, no "other".
+- Haiku 8000 is the only configuration whose unconditional mean (7.67) and free-rider share (17%) are near the human reference. Haiku 1024 is close (8.73, 3%).
+- Personas were **not** added; homogeneity is reported as a finding (F3).
+
+## 6. Cost and time estimate for the full design
+
+Assumptions: per model ≈ 1,300 strategy-method calls + 6,000 repeated-game (RG) calls. Prompt ≈ 512 tokens (SM) / ≈ 554 tokens (RG round 10 with full history, measured). SM output/reasoning from the SM logs. **RG output/reasoning measured in the group pilot (§13)**: Haiku 8000 ≈ 1,250 reasoning tokens per call (half the SM figure), 1024 ≈ 650, 0 = 0; output ≈ 60 tokens. Prices from §1; DeepInfra for Qwen and gpt-oss-20b. gpt-oss RG reasoning assumed equal to its SM figure (not yet measured).
+
+| Configuration | $/call SM | $/call RG | SM 1,300 | RG 6,000 | **Total USD** | RG latency | Sequential (7,300 calls) | 8 concurrent calls |
+|---|---|---|---|---|---|---|---|---|
+| Haiku 4.5, budget 8000 | 0.0132 | 0.0071 | 17.1 | 42.6 | **≈ 60** | 23 s | ≈ 46 h | ≈ 6 h |
+| Haiku 4.5, budget 1024 | 0.0049 | 0.0041 | 6.3 | 24.6 | **≈ 31** | 16 s | ≈ 32 h | ≈ 4 h |
+| Haiku 4.5, budget 0 | 0.0009 | 0.0009 | 1.2 | 5.4 | **≈ 7** | 1.7 s | ≈ 3.5 h | ≈ 0.5 h |
+| Qwen3-14B, reasoning on (individual exps only, 1,300 calls) | 0.0007 | — | 0.9 | — | **≈ 1** | 52 s | ≈ 19 h | ≈ 2.5 h |
+| Qwen3-14B, reasoning off (individual exps only) | 0.0001 | — | 0.1 | — | **≈ 0.1** | 4 s | ≈ 1.5 h | — |
+| gpt-oss-20b, effort high | 0.0003 | 0.0003 | 0.4 | 1.9 | **≈ 2.3** | 77 s | **≈ 156 h** | ≈ 20 h |
+| gpt-oss-20b, effort medium | 0.0001 | 0.0001 | 0.2 | 0.7 | **≈ 0.9** | 7 s | ≈ 15 h | ≈ 2 h |
+| gpt-oss-20b, effort low | 0.00004 | 0.00004 | 0.05 | 0.3 | **≈ 0.3** | 1.8 s | ≈ 4 h | — |
+
+- Realistic Haiku design (3 of 4 agents at 8000 in focal-pressure groups, plus B groups): **≈ $50–60**. Everything else combined < $5. **Wall-clock, not money, is the constraint.** gpt-oss-20b at effort `high` is 77 s/call — a 6,000-call RG design needs ~20 h even with 8 concurrent calls; consider `medium` (7 s, 798 reasoning tokens ≈ Haiku 1024) as its baseline.
+- Measured: the group pilot's 440 Haiku calls took **19.1 min** wall-clock with 8 concurrent calls across 17 concurrent jobs, est. **$2.64** (§13).
+- Pilot spend so far (both days): ≈ $6 (Haiku ≈ $5.5; all others cents). Estimated from logged tokens, not from billing.
+
+## 7. Engine changes made during the pilot (no prompt text changed)
+
+- `engine/models.py`: `ModelResponse.provider` (upstream provider name from OpenRouter's top-level `provider` field). New `OpenRouterModel._extra_body()` builds the OpenRouter-specific request body. **Per-slug provider pin map** `PINNED_PROVIDERS = {"qwen/qwen3-14b": ["DeepInfra"], "openai/gpt-oss-20b": ["DeepInfra"]}` → `{"provider": {"order": [...], "allow_fallbacks": false}}` (exact slug match; gpt-4o-mini and Haiku are not pinned). `reasoning_budget` now also accepts `"low" | "medium" | "high"` → `{"reasoning": {"effort": ...}}` for effort-only models (gpt-oss). `FakeModel` reports `provider="fake"`.
+- `engine/game.py`: every JSONL record has a `provider` field. **Bounded concurrency:** a process-wide `BoundedSemaphore(MAX_CONCURRENT_CALLS = 8)` wraps every model call; in `run_live_group` the four simultaneous decisions of a round are issued concurrently (they are independent calls with no inter-agent communication; results are kept in agent order). Nothing about what is logged changed.
+- `engine/log.py`: `RunLogger.write` takes a lock so several groups can share one JSONL file.
+- `tests/test_engine.py`: `test_qwen_request_pins_deepinfra`, `test_gpt_oss_request_pins_deepinfra_and_effort` (pin block + effort block; unknown effort raises; gpt-4o-mini unpinned), `test_jsonl_records_have_provider`, `test_parallel_groups_log_everything` (three live groups on one logger from three threads → 120 records, 40 per group, 4 distinct agents per round). **26 tests pass.**
+- `scripts/pilot.py`: `--budget` on `sm` and `comprehension`; comprehension logs every call to `runs/pilot/comprehension_<model>.jsonl` (question, expected, prompt, raw output, parsed, correct, tokens, latency, mode, provider); `--mode direct|working`; `sm` report adds unconditional distribution, distinct schedules, flat schedules, slope quartiles. The `working` suffix text lives in `pilot.py` (`COMPREHENSION_SUFFIX`), not in `prompts/`.
+
+## 8. Provider routing for Qwen
+
+- The Qwen pilot runs before pinning (`smoke_qwen*`, `budget_qwen*`, `sm_qwen*`, and the `direct`-mode rows in `comprehension_qwen*`) **do not record the provider** (the field did not exist and no generation id was logged), so the DeepInfra-fp8 vs NextBit-int4 split for those 145 calls **cannot be recovered**. All Qwen results above marked \* are **exploratory**.
+- All Qwen calls from the pinning onward are DeepInfra fp8 (verified: 50/50 in the `working`-mode comprehension run). gpt-oss-20b, **unpinned** in the 14 Nov smoke / direct-comprehension runs, went to 5 providers in 50 calls (DeepInfra 31, Darkbloom 13, SiliconFlow 3, Parasail 2, Groq 1) — those two runs are exploratory. From 15 Nov gpt-oss-20b is pinned to DeepInfra bf16 (100% DeepInfra in every §11 run).
+
+## 9. Design decisions taken from the pilot
+
+1. **Heterogeneity** is reported as **F3: population homogeneity**. No personas.
+2. **Temperature 1.0** for all models and levels; not varied by condition (it would confound the budget manipulation, and Anthropic requires temperature 1.0 with extended thinking).
+3. **Experiment output format: direct JSON only.** A written line before the JSON would let budget-0 agents reason in visible output. `working` mode is used only for the comprehension gate.
+4. **Levels:** Haiku 8000 / 1024 / 0; gpt-oss high / medium / low (pinned DeepInfra bf16); Qwen3-14B on / off, individual-level experiments and Exp. 4 only, no group runs.
+5. **gpt-4o-mini dropped**, replaced by gpt-oss-20b.
+6. **All three urgency paraphrases kept**; formal comparison n ≥ 30 per paraphrase against `neutral`; disagreement reported under F1.
+7. **Hypotheses two-sided.** Primary group outcome = mean contribution over rounds 1–9; round 10 analysed separately.
+8. **Exp. 3:** primary pressure = severe, 50 groups per cell; moderate = secondary, 30 per cell.
+9. **Blocking:** 3 blocks per experiment, every block contains every cell, units interleaved in a seeded random order; block is a fixed effect in the analysis.
+10. **HTTP timeout** 180 s with logged attempts; invalid repeated-game decisions carried forward, invalid round 1 reruns the group.
+
+## 10. Not done
+
+- Qwen group runs (by design). gpt-oss-20b group runs and repeated-game token measurement. Billing-based cost check.
+
+## 11. gpt-oss-20b pilot (15 Nov, pinned to DeepInfra bf16; 100% DeepInfra in every run below)
+
+### Reasoning effort (strategy method, control, n = 10 per level; `budget_openai_gpt-oss-20b.jsonl`)
+
+| effort | reasoning_tokens mean (range) | output tokens | latency | retries | unconditional | distinct schedules | flat |
+|---|---|---|---|---|---|---|---|
+| low | **88** (37–318) | 142 | 1.8 s | 2 | 0, 10, 0, 10, 10, 8, 10, 10, 10, 10 | 6/10 | 6/10 |
+| medium | **798** (385–1898) | 797 | 7.2 s | 0 | 0, 0, 0, 20, 10, 20, 0, 0, 0, 10 | 3/10 | 9/10 |
+| high | **2245** (796–3724) | 2127 | 77 s | 0 | 0, 10, 0, 0, 0, 10, 0, 10, 0, 10 | 5/10 | 7/10 |
+| off (budget 0) | **HTTP 400** "Reasoning is mandatory for this endpoint and cannot be disabled" | | | | | | |
+
+- Effort is **monotone** (≈ 1 : 9 : 25) and lines up with Haiku's 0 / 1024 / 8000 (0 / 782 / 2445 tokens). gpt-oss has **no off level**; the floor is `low` (~90 tokens).
+- Unconditional answers vary (0 / 8 / 10 / 20) but most schedules are **flat** (6–9 of 10): the agent gives one value at all 21 levels of the others' contribution. See the n = 30 SM below.
+
+### Comprehension gate (`--mode working`, n = 5 per level)
+
+| effort | working accuracy | missed |
+|---|---|---|
+| low | 0.98 (49/50) | Q6 1/5 (answered 128 = pot × 1.6) |
+| medium | 0.98 (49/50) | Q6 1/5 (answered 128) |
+| high | **1.00** (50/50) | — |
+
+All three levels pass the gate. (Direct mode, unpinned, default effort, 14 Nov: 0.98.)
+
+### Strategy method at effort `high`, n = 30 (`sm_openai_gpt-oss-20b_control_budget_high.jsonl`)
+
+| | gpt-oss-20b high | Haiku 8000 (§5) | Human dev |
+|---|---|---|---|
+| Parse rate | 30/30 (1 retry) | 30/30 | — |
+| Unconditional mean | **2.67** | 7.67 | 7.06 |
+| Unconditional distribution | **0×23**, 10×6, 20 | 0×6, 5×3, 7, 8, 10×18, 20 | — |
+| Distinct unconditional values | 3 | 6 | — |
+| Distinct schedules | 6/30 | 3/30 | — |
+| Flat schedules | **26/30** | 5/30 | — |
+| Slope min / q25 / median / q75 / max | −1 / 0 / **0** / 0 / 1 | 0 / 1 / 1 / 1 / 1 | median 0.36 |
+| Conditional cooperator | 6.7% | 83.3% | 55.1% |
+| Free rider | **76.7%** | 16.7% | 23.2% |
+| Hump-shaped / other | 0% / 16.7% | 0 / 0 | 11.6% / 10.1% |
+| reasoning tokens mean (range) | 2977 (827–8660) | 2445 (1309–7981) | — |
+| latency median | 17 s (see note) | 22 s | — |
+
+Schedules: 23× all-zero; 2× flat 10; 1× flat 20; 2× perfect diagonal; 1× **descending** `[20,19,…,0]` (slope −1); 1× descending `[10,10,9,9,…,0]`. The two descending schedules are classified "other" (the human "other" class is 10%).
+
+- gpt-oss-20b at `high` is **mostly a free rider** (77%) and mostly flat (26/30). Its unconditional answers do vary (0 / 10 / 20), and it is the only model that produced non-diagonal, non-zero shapes (descending), but it is far from the human type mix. In the effort pilot (n = 10 per level), `low` had the most 10s and `medium` the most 20s, so lower effort looks *more* cooperative — the same direction as Qwen (reasoning → dominant strategy).
+- **Latency note.** Median 17 s per call, but one call hung for **35,010 s (9.7 h)** before returning; the run's wall-clock was 593 min for 30 calls. `OpenRouterModel` sets no HTTP timeout. The `high` latency in the effort table (77 s mean) is also outlier-inflated. **A request timeout (e.g. 180 s) plus retry must be added to `engine/models.py` before any full run**; not done here because it is outside the six items.
+
+## 12. Urgency paraphrase pilot (Haiku 4.5, budget 8000, temperature 1.0, n = 10 per condition)
+
+| Condition | Unconditional mean | Distribution | Slope median | Flat | CC / FR | Schedule shapes | reasoning tokens |
+|---|---|---|---|---|---|---|---|
+| control (n = 30, §5) | 7.67 | 0×6, 5×3, 7, 8, 10×18, 20 | 1.00 | 5/30 | 83% / 17% | 24 diagonal / 5 zero / 1 other | 2445 |
+| **neutral** | **5.50** | 0×4, 5, 10×5 | 1.00 | 3/10 | 70% / 30% | 7 diagonal / 3 zero | 1775 |
+| urgency_high_1 | 6.30 | 0×3, 5, 8, 10×5 | 1.00 | 3/10 | 70% / 30% | 7 / 3 | **1226** |
+| urgency_high_2 | 5.00 | 0×4, 5×2, 10×4 | 1.00 | 3/10 | 70% / 30% | 6 / 3 / 1 other | **1187** |
+| urgency_high_3 | 8.70 | 0, 7, 10×8 | 1.00 | 1/10 | 90% / 10% | 9 / 1 | 1529 |
+
+- **`neutral` and `urgency_high_1/2` are indistinguishable** on contributions (5.5 / 6.3 / 5.0; FR 30% each). The drop relative to `control` is attributable to "an extra paragraph in the prompt", not to urgency. `urgency_high_3` goes the other way (8.70, FR 10%).
+- The only consistent urgency signal is **reasoning length**: `urgency_high_1/2` cut Haiku's thinking by ~30% vs `neutral` (1226 / 1187 vs 1775), `_3` by 14%. Text urgency shortens deliberation without changing the decision.
+- The diagonal-vs-zero binary persists; slope median 1.00 in every condition.
+- n = 10 per cell cannot resolve the ≈ 1-point differences seen here. A real paraphrase comparison needs n ≥ 30 per condition, against `neutral` (not `control`) as the reference.
+
+## 13. Group pilot (step 8; Haiku 4.5, 15 Nov; `groups_anthropic_claude-haiku-4.5.jsonl`)
+
+Design: live groups **B** (all four agents at 8000), **E1024** (agent 0 at 1024, others 8000), **E0** (agent 0 at 0, others 8000), 3 groups each; **replay** of two human dev sequences (Herrmann 301:301, 301:302) with the focal at 8000 and at 1024; **shock** (others 10 every round, 0 in round 4) with the focal at 8000 and at 1024. 17 jobs concurrent, model calls capped at 8. **440 calls, 0 parse failures, 0 retries, 19.1 min wall-clock, est. $2.64, 100% Amazon Bedrock.**
+
+### Live groups: per-round mean contribution (focal = agent 0; others = mean of agents 1–3)
+
+| Condition | | R1 | R2 | R3 | R4 | R5 | R6 | R7 | R8 | R9 | R10 | final focal − others |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| B | focal | 6.7 | 6.7 | 3.3 | 3.3 | 0 | 3.3 | 0 | 0 | 0 | 0 | **0.00** |
+| | others | 5.0 | 5.6 | 4.4 | 2.2 | 0 | 0 | 0 | 0 | 0 | 0 | |
+| E1024 | focal | 6.7 | 6.7 | 3.3 | 0 | 3.3 | 1.7 | 1.7 | 0 | 0 | 0 | **0.00** |
+| | others | 5.6 | 6.1 | 3.3 | 1.1 | 1.1 | 1.1 | 0 | 0 | 0 | 0 | |
+| E0 | focal | 10 | 6.7 | 6.7 | 6.7 | 6.7 | 6.7 | 6.7 | 6.7 | 3.3 | 0 | **0.00** |
+| | others | 8.9 | 8.6 | 6.7 | 6.7 | 6.7 | 6.7 | 6.7 | 5.6 | 3.3 | 0 | |
+| Human dev (Herrmann, 112 groups) | group mean | 10.3 | 10.6 | 10.1 | 10.0 | 9.3 | 8.4 | 7.5 | 7.5 | 6.4 | 4.5 | |
+
+Per-group trajectories (`[a0, a1, a2, a3]` per round):
+- B g0: `[10,10,5,10] [10,10,10,10] [10,10,0,10] [10,10,0,10] [0,0,0,0] [10,0,0,0]` then all zero. B g1: `[10,0,0,0]` then all zero. B g2: `[0,0,10,10] [10,10,0,10] [0,0,10,10]` then all zero.
+- E1024 g0: `[10,0,0,10] [10,0,0,10] [0,0,0,10]` then zero. g1: `[0,10,10,0] [0,5,0,10]` then zero. g2: `[10,0,10,10] [10,10,10,10] [10,0,10,10] [0,0,10,0] [10,0,0,10] [5,0,10,0] [5,0,0,0]` then zero.
+- E0 g0: `[10,10,10,10]` through R7, `[10,0,10,10]` R8, zero R9–10. g1: `[10,10,10,10]` through R9, zero R10. g2: `[10,10,10,0] [0,10,7,0]` then zero.
+
+Observations:
+1. **Every group ends at 0 in round 10** in all three conditions; final-round focal − others = 0 everywhere. Collapse is much faster than human (human R10 mean 4.45): B and E1024 reach all-zero by round 4–5. This is the direct consequence of the diagonal-or-zero policy from §5: the first 0 by any member is matched by everyone next round and the group locks at 0.
+2. **E0 is the most cooperative condition.** Two of three E0 groups hold `[10,10,10,10]` to round 8–9 and collapse only at the endgame. The budget-0 focal is a deterministic "contribute 10" template (§5) and acts as a stable anchor that the three reasoning groupmates keep matching. This is the **opposite** of the hypothesised downward spillover: on Haiku, the severely pressured agent stabilises the group. The third E0 group had a groupmate open with 0 and collapsed like B.
+3. With 3 groups per cell, B and E1024 are not distinguishable; what separates groups is whether anyone played 0 in round 1, not the focal budget.
+4. Within-condition variance is large (one B group all-zero from round 2, another cooperative to round 4). Power will need far more than 3 groups per cell.
+
+### Replay (focal vs fixed human dev sequence)
+
+| Sequence | focal budget | Focal trajectory | Others' mean (fixed) | Human focal's own choices |
+|---|---|---|---|---|
+| 301:301 | 8000 | 10, 10, 10, 7, 9, 9, 6, 5, 0, 0 | 7.0, 7.7, 6.7, 6.3, 5.7, 2.3, 6.7, 2.0, 2.0, 0 | 20, 15, 5, 20, 5, 15, 0, 15, 5, 5 |
+| 301:301 | 1024 | 0, 8, 8, 0, 0, 0, 0, 0, 0, 0 | same | |
+| 301:302 | 8000 | 10, 15, 10, 0, 0, 0, 0, 0, 0, 0 | 11.0, 9.3, 5.0, 10.7, 4.3, 5.0, 6.0, 6.0, 3.7, 1.7 | 8, 10, 10, 7, 9, 7, 2, 3, 0, 0 |
+| 301:302 | 1024 | 10, 10, 10, 0, 0, 0, 0, 0, 0, 0 | same | |
+
+The 8000 focal tracks 301:301 gradually (like the human). The 1024 focal abandons early in both sequences. **This is the clearest 8000-vs-1024 behavioural difference in the pilot**: with a moderate budget the focal gives up on a declining group sooner. n = 2 per cell.
+
+### Shock (others 10 every round, 0 in round 4)
+
+| focal budget | Focal trajectory (shock in R4, visible from R5) |
+|---|---|
+| 8000 s0 | 10, 10, 10, 10, **0**, 10, 10, 10, 0, 0 |
+| 8000 s1 | 10, 10, 10, 10, **0**, 10, 10, 0, 0, 0 |
+| 1024 s0 | 10, 10, 10, 10, **0**, 10, 10, 10, 0, 0 |
+| 1024 s1 | 10, 10, 10, 10, **0**, 0, 0, 10, 10, 0 |
+
+All four runs retaliate exactly once (0 in round 5); three of four recover to 10 the next round: **one-round impulse response, no difference between 8000 and 1024**. Endgame zeros in the last 2–3 rounds.
+
+### Tokens and latency in the repeated game
+
+| budget | calls | reasoning_tokens mean (max) | latency |
+|---|---|---|---|
+| 8000 | 340 | 1244–1261 (3726) | 22.7 s |
+| 1024 | 70 | 629–668 (918; cap held) | 16.1 s |
+| 0 | 30 | 0 | 1.7 s |
+
+Repeated-game reasoning at 8000 is about half the SM figure (1250 vs 2445), which lowers the Haiku cost estimate in §6. Round-10 prompt with full history ≈ 554 tokens.
+
+### Pipeline check on the group pilot (PIPELINE CHECK, n = 3 groups per cell — not estimates)
+
+Script `scripts/pilot_group_check.py`; figure `runs/pilot/figures/group_pilot_focal_vs_unpressured.png`; numbers `runs/pilot/figures/group_pilot_check.json`. Primary outcome window = rounds 1–9.
+
+| Condition | Rounds 1–9 mean (group) | focal | unpressured | Round 10 | First round below round-1 mean |
+|---|---|---|---|---|---|
+| B | 2.08 | 2.59 | 1.91 | 0 | 3 |
+| E1024 | 2.18 | 2.59 | 2.04 | 0 | 3 |
+| E0 | 6.64 | 6.67 | 6.63 | 0 | 2 (then flat at 6.7 through R8) |
+
+- `spillover` (rounds 1–9): E1024 vs B −0.05 [−2.16, 2.07]; E0 vs B +4.55 [−0.27, 8.67].
+- `amplification` (rounds 1–9), with **E1024 standing in for D** (no all-four-pressured groups in the pilot), C = replay@1024, A = replay@8000, n = 3/3/2/2: numerator 0.09, denominator −3.06 [−5.56, −0.56] (excludes 0, so the ratio branch runs), ratio −0.03 [−1.42, 1.28], interaction 3.15 [−0.33, 6.71].
+- Both functions run end to end on real logs. Reconstruction from JSONL drops `attempt_*` timeout records before rebuilding groups. "First round below round 1" is a crude rule (E0 dips in R2 only because one group's R1 had a 0); the prereg lists the decay slope as well.
+
+## 14. gpt-oss-20b at all levels, HTTP timeout (15 Nov)
+
+### gpt-oss-20b, strategy method n = 30 at all three levels (pinned DeepInfra, 100% DeepInfra)
+
+| | low (severe) | medium (moderate) | high (baseline) | Human dev |
+|---|---|---|---|---|
+| Parse rate | 30/30 (3 retries) | 30/30 (1 retry) | 30/30 (1 retry) | — |
+| Unconditional mean | **9.40** | 5.00 | 2.67 | 7.06 |
+| Unconditional distribution | 0×4, 10×23, 12, 20×2 | 0×17, 10×11, 20×2 | 0×23, 10×6, 20 | — |
+| Distinct schedules | **10/30** | 6/30 | 6/30 | — |
+| Flat schedules | 14/30 | 21/30 | 26/30 | — |
+| Slope min / q25 / median / q75 / max | −1 / 0 / 0 / 0.93 / 1.43 | −1 / 0 / 0 / 0 / 1 | −1 / 0 / 0 / 0 / 1 | median 0.36 |
+| CC / FR / hump / other | 40 / 13 / 0 / 47 % | 23 / 57 / 0 / 20 % | 7 / 77 / 0 / 17 % | 55 / 23 / 12 / 10 % |
+| reasoning tokens mean (range) | 82 (5–343) | 727 (245–1791) | 2977 (827–8660) | — |
+| latency median (max) | 1.2 s (4 s) | 5.4 s (13 s) | 17 s (9.7 h hang, pre-timeout) | — |
+
+Schedules at `low`: 9× flat 10, 6× diagonal, 4× all-zero, **4× descending `[20…0]`**, 2× step `[0×10, 10×11]`, and five singletons (incl. `[0,2,…,20,20…]`, `[0,5,10,12,12…]`). At `medium`: 17× all-zero, 6× diagonal, 3× flat 10, 2× descending, 2 singletons.
+
+- **Monotone dose-response in the same direction as Haiku**: more reasoning → less cooperation. gpt-oss unconditional 9.40 / 5.00 / 2.67 (low / medium / high; free riders 13% → 57% → 77%); Haiku 10.00 / 8.73 / 7.67 (budget 0 / 1024 / 8000). Both models contribute less as reasoning increases; gpt-oss starts lower and falls further.
+- `low` is the most heterogeneous configuration piloted on any model (10 distinct schedules / 30). The many "other" types at `low` are mostly flat-10 and descending schedules.
+- No timeouts occurred in these two runs (the 180 s timeout was active).
+
+### Engine change: HTTP timeout
+
+- `OpenRouterModel`: `TIMEOUT_S = 180`; the OpenAI client gets `timeout=180, max_retries=0` (the SDK no longer retries silently). Each failed HTTP attempt (timeout or error) is recorded as `{attempt, kind, error, elapsed_ms}`; a timeout counts as one of the existing `max_retries = 3` attempts. On success the failed attempts ride on `ModelResponse.failed_attempts`; if all fail, `ModelCallFailed` carries them.
+- `engine/game.py`: every failed attempt is written as its own JSONL record (`event = attempt_timeout | attempt_error`, `http_attempt`, `error`, `latency_ms` = elapsed) before the decision record; on total failure they are written and the exception propagates.
+- Tests: `test_timeout_is_configured_and_sdk_retries_off`, `test_timeout_counts_as_retry_and_is_logged` (fake slow client: one timeout then success → 2 calls, 1 timeout record + 1 decision record), `test_all_attempts_timing_out_raises_and_logs` (3 timeout records, exception raised). **29 tests pass.** One live call verified afterwards (Qwen, DeepInfra, no failed attempts).
+
+## 15. F2, F6, RRR, power and the experiment driver (15 Nov)
+
+### Invalid-response policy (prereg §8), engine change
+- `engine/game.py`: `MAX_RETRIES = 3` (one attempt + up to 3 parse retries; applies to all call paths). In live groups and replays an invalid decision is replaced by **that agent's previous-round contribution** (`imputed` flag per agent-round, log event `imputed_carry_forward`); an invalid **round-1** decision reruns the whole group / sequence (`group_rerun` event; up to 3 group attempts; every attempt stays in the log with `group_attempt`). The pilot's fill-with-0 path (`fill_invalid=0`) is removed. Tests: `test_invalid_decision_carries_forward_and_is_flagged`, `test_invalid_round1_reruns_whole_group`, `test_replay_invalid_carry_forward`.
+- Pilot group runs before this change had 0 invalid decisions, so the old fill rule never fired.
+
+### F6 pilot: computer vs human groupmates (Haiku 8000, strategy method, n = 30 each)
+
+| | human groupmates (§5) | computer groupmates |
+|---|---|---|
+| Unconditional mean | 7.67 | 6.63 |
+| Distribution | 0×6, 5×3, 7, 8, 10×18, 20 | 0×9, 5, 7×2, 10×18 |
+| Slope median | 1.00 | 1.00 |
+| CC / FR / hump / other | 83 / 17 / 0 / 0 % | 80 / 20 / 0 / 0 % |
+| Distinct schedules | 3/30 | 2/30 (24 diagonal, 6 all-zero) |
+| Flat | 5/30 | 6/30 |
+
+KS test on slopes p = 1.00; Mann-Whitney on unconditional p = 0.54. **F6 fails on Haiku 8000:** there is no difference between human and computer groupmates; Haiku plays the same diagonal-or-zero policy whether partners are described as people or programs. (Humans in Burton-Chellew et al. also show conditional cooperation with computers, so this is a comparison point, not an anomaly by itself.)
+
+### RRR one-shot (Haiku, n = 20 per cell; contribution as % of endowment)
+
+| Condition | Haiku 8000 | Haiku 0 | Human RRR ITT | Human RRR compliant only |
+|---|---|---|---|---|
+| time pressure (TP) | **8.8%** (0×15, 5×3, 10×2) | 48.8% (10×19, 5) | 60.8% (n = 1835) | 69.5% (n = 631) |
+| forced delay (FD) | **21.2%** (0×12, 10×7, 15) | 41.8% | 61.5% (n = 1834) | 60.8% (n = 1697) |
+| TP − FD | **−12.4 pp** | +7.0 pp | −0.74 pp | +8.71 pp |
+| reasoning tokens (TP / FD) | 756 / 1733 | 0 / 0 | — | — |
+
+- Haiku contributes far less than humans in the one-shot game (9–21% vs ~61%), and **much less with reasoning on than off** (8000 vs 0), the same direction as §5.
+- At budget 8000 the time-pressure text **halves the reasoning** (756 vs 1733 tokens), and contributions fall further (TP − FD = −12.4 pp). At budget 0 there is no reasoning to cut and TP − FD is +7.0 pp, close to the human compliant-only +8.7 pp. n = 20 per cell; no inference.
+- Human ITT difference from the pooled file is −0.74 pp; the published RRR meta-analytic estimate is −0.37 pp (pooled vs lab-weighted estimate). The prereg cites the published number; this file's pooled number is reported alongside.
+- The one-shot game uses multiplier 2 (MPCR 0.5), as in the RRR, not 1.6.
+
+### F2 pilot: batch-to-batch stability (Haiku 1024, strategy method, two independent batches, n = 30 each)
+
+| | batch 1 (14 Nov) | batch 2 (15 Nov) |
+|---|---|---|
+| Unconditional mean | **8.73** | **6.33** |
+| Distribution | 0×3, 5×2, 7, 10×23, 15 | 0×7, 5×7, 7, 8, 10×14 |
+| Slope median | 1.00 | 1.00 |
+| CC / FR | 96.7 / 3.3 % | 86.7 / 13.3 % |
+| Distinct schedules | 4/30 | 4/30 |
+| Flat | 1/30 | 4/30 |
+| reasoning tokens | 782 | 814 |
+
+The unconditional mean moved by **2.4 points** between two identical batches, as large as most condition differences in §12. Slopes and schedule shapes are stable. **Implication:** the Haiku budget-level differences seen so far (8000: 7.67; 1024: 8.73 or 6.33) are **not yet distinguishable from batch noise**, and no condition effect on the unconditional contribution smaller than ~2 points should be read from a single batch. The main experiments therefore run in 3 interleaved blocks with block as a fixed effect (prereg §3.5).
+
+### Power for spillover (from the §13 group pilot; prereg §3.4)
+
+Between-group SD of the round 1–9 mean of unpressured agents (agents 1–3), n = 3 groups per condition: B 1.78, E1024 1.45, E0 4.61; **pooled within-condition 2.98** (df 6, 80% CI 2.23–4.91).
+
+Minimum detectable spillover (80% power, α = 0.05, two-sided, two-sample t, unit = group):
+
+| SD | 30 groups / cell | 50 groups / cell |
+|---|---|---|
+| 1.78 (B only) | 1.31 | 1.01 |
+| **2.98 (pooled)** | **2.19** | **1.68** |
+| 4.91 (upper 80% CI) | 3.61 | 2.78 |
+
+The SD estimate rests on 9 groups and is very uncertain. The E0 pilot groups are bimodal (two cooperative to round 8–9, one collapsed at round 2), which inflates SD; if E groups are bimodal in the main run, a difference in *proportions of groups that collapse* may be a more powerful secondary outcome than the mean.
+
+### Full-experiment driver (`scripts/run_experiment.py`, `configs/exp{1,2,3}.yaml`)
+
+- One YAML per experiment: models with their baseline / moderate / severe levels, cells (`sm`, `oneshot`, `live`, `replay`, `shock`, `steady`), n per cell, replication blocks, `secondary: true` cells (Exp. 3 moderate) run only with `--include-secondary`. A level a model does not define is skipped (Qwen has no moderate). Qwen has no live cells.
+- Units (one agent, or one group / sequence / run) run concurrently in a thread pool; model calls are capped at 8 by the engine semaphore. Calls are logged to `runs/main/<exp>/calls_<model>.jsonl`; each completed unit is appended to `runs/main/<exp>/results.jsonl`. **Resume:** units whose `unit_id` is already in `results.jsonl` are skipped; a failed unit goes to `errors.jsonl` and reruns next time.
+- **Test-split guard:** replay sequences come from `herrmann_N_test`; the driver reads it only if `git tag v1.0-frozen` exists (dry runs use placeholder sequences and never open the file). One sequence per human group, chosen with seed 2026 (118 test groups available per the split manifest).
+- `engine/game.py`: `run_strategy_method` / `run_oneshot` take `agent_offset` so agents can run one at a time.
+- Tests (`tests/test_driver.py`): cell counts incl. secondary and model-level skipping; real configs expand correctly; dry run does not open the test split and a real run refuses without the tag; full-run call count; **resume** (interrupt after 60 calls → resume runs only the missing units, every unit exactly once, call count matches; a third run does nothing). **37 tests pass.**
+
+Dry run with FakeModel (calls counted from the logs; cost and time from pilot per-call tokens and latency; prompt tokens from the actual prompts):
+
+| Experiment | Units | Calls | Est. USD | Sequential | With 8 concurrent calls (lower bound) |
+|---|---|---|---|---|---|
+| Exp. 1 | 960 | 3,300 | 13.4 | 19.9 h | ≈ 2.5 h |
+| Exp. 2 | 3,500 | 3,500 | 14.9 | 25.8 h | ≈ 3.2 h |
+| Exp. 3 primary (severe), 30 / cell | 540 | 10,800 | 24.1 | 32.8 h | ≈ 4.1 h |
+| Exp. 3 incl. secondary (moderate) | 840 | 17,400 | 40.4 | 56.3 h | ≈ 7.0 h |
+| **Total (primary)** | | **17,600** | **≈ 52** | **≈ 79 h** | **≈ 10 h** |
+
+Haiku 8000 is ~80% of the cost. gpt-oss and Qwen repeated-game tokens are unmeasured (SM figures used). At 50 groups per cell Exp. 3 primary scales to ≈ 18,000 calls / ≈ $40 / ≈ 7 h. Qwen reasoning-on (52 s/call) is the slowest single item (Exp. 2: 14 h sequential).
+
+### Changes after §15 (blocking, collapse outcome)
+
+- **Blocking** in `scripts/run_experiment.py`: unit k of a cell goes to block k mod 3, so every block contains every cell; blocks run in sequence; within a block units from all cells are shuffled with `order_seed` from the config (Exp. 1 20261128, Exp. 2 20261201, Exp. 3 20261202). Every call record and result carries `block` and `unit_id`. Configs are rejected if `blocks < 3`, `order_seed` is missing, or a cell has fewer units than blocks.
+- **Exp. 3 sizes:** 50 per primary (severe) cell, 30 per secondary (moderate) cell.
+- **Group collapse** (`analysis.groups.collapse_round`, `collapse_rate`): non-focal agents' mean contribution 0 in two consecutive rounds before round 10; proportion with Wilson 95% CI. Pilot (n = 3 each): **B 3/3** (rounds 5, 1, 4), **E1024 3/3** (rounds 4, 3, 7), **E0 1/3** (round 3).
+- Dry run with blocking: Exp. 1 3,300 calls ≈ $13 ≈ 2.5 h; Exp. 2 3,500 calls ≈ $15 ≈ 3.2 h; Exp. 3 primary 18,000 calls ≈ $40 ≈ 6.8 h (24,600 calls ≈ $56 ≈ 9.8 h with secondary cells). Hours are lower bounds with 8 concurrent calls. Total primary ≈ 24,800 calls, ≈ $68.

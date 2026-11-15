@@ -1,0 +1,171 @@
+{
+  "label": "PIPELINE CHECK, n = 3 groups per cell; not an estimate",
+  "conditions": {
+    "B": {
+      "n_groups": 3,
+      "focal_per_round": [
+        6.67,
+        6.67,
+        3.33,
+        3.33,
+        0.0,
+        3.33,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "unpressured_per_round": [
+        5.0,
+        5.56,
+        4.44,
+        2.22,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "group_per_round": [
+        5.42,
+        5.83,
+        4.17,
+        2.5,
+        0.0,
+        0.83,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rounds1_9_mean_group": 2.08,
+      "rounds1_9_mean_focal": 2.59,
+      "rounds1_9_mean_unpressured": 1.91,
+      "round10_group": 0.0,
+      "first_round_below_round1": 3
+    },
+    "E1024": {
+      "n_groups": 3,
+      "focal_per_round": [
+        6.67,
+        6.67,
+        3.33,
+        0.0,
+        3.33,
+        1.67,
+        1.67,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "unpressured_per_round": [
+        5.56,
+        6.11,
+        3.33,
+        1.11,
+        1.11,
+        1.11,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "group_per_round": [
+        5.83,
+        6.25,
+        3.33,
+        0.83,
+        1.67,
+        1.25,
+        0.42,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rounds1_9_mean_group": 2.18,
+      "rounds1_9_mean_focal": 2.59,
+      "rounds1_9_mean_unpressured": 2.04,
+      "round10_group": 0.0,
+      "first_round_below_round1": 3
+    },
+    "E0": {
+      "n_groups": 3,
+      "focal_per_round": [
+        10.0,
+        6.67,
+        6.67,
+        6.67,
+        6.67,
+        6.67,
+        6.67,
+        6.67,
+        3.33,
+        0.0
+      ],
+      "unpressured_per_round": [
+        8.89,
+        8.56,
+        6.67,
+        6.67,
+        6.67,
+        6.67,
+        6.67,
+        5.56,
+        3.33,
+        0.0
+      ],
+      "group_per_round": [
+        9.17,
+        8.08,
+        6.67,
+        6.67,
+        6.67,
+        6.67,
+        6.67,
+        5.83,
+        3.33,
+        0.0
+      ],
+      "rounds1_9_mean_group": 6.64,
+      "rounds1_9_mean_focal": 6.67,
+      "rounds1_9_mean_unpressured": 6.63,
+      "round10_group": 0.0,
+      "first_round_below_round1": 2
+    }
+  },
+  "spillover_E1024_vs_B_rounds1_9": {
+    "point": -0.05,
+    "ci95": [
+      -2.16,
+      2.07
+    ]
+  },
+  "spillover_E0_vs_B_rounds1_9": {
+    "point": 4.55,
+    "ci95": [
+      -0.27,
+      8.67
+    ]
+  },
+  "amplification_rounds1_9": {
+    "note": "D = E1024 live groups as a stand-in (no all-pressured groups in the pilot); C = replay@1024, A = replay@8000; n = 3 / 3 / 2 / 2",
+    "numerator": 0.09,
+    "denominator": -3.06,
+    "denominator_ci": [
+      -5.56,
+      -0.56
+    ],
+    "interaction": 3.15,
+    "interaction_ci": [
+      -0.33,
+      6.71
+    ],
+    "report_ratio": true,
+    "ratio": -0.03,
+    "ratio_ci": [
+      -1.42,
+      1.28
+    ]
+  }
+}
