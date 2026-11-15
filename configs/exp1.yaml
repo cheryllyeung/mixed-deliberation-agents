@@ -1,0 +1,17 @@
+# Exp. 1 — Baseline (prereg §3.4). All agents at each model's baseline reasoning level.
+experiment: exp1
+temperature: 1.0
+blocks: 3            # every block contains every cell
+order_seed: 20261128   # within-block random order of units
+
+models:
+  anthropic/claude-haiku-4.5: {baseline: 8000, moderate: 1024, severe: 0}
+  openai/gpt-oss-20b:         {baseline: high, moderate: medium, severe: low}
+  qwen/qwen3-14b:             {baseline: null, severe: 0}     # null = provider default = reasoning on
+
+cells:
+  - {label: sm_human,    type: sm, condition: control, level: baseline, groupmates: human,    n: 200}
+  - {label: sm_computer, type: sm, condition: control, level: baseline, groupmates: computer, n: 100}
+  # Live groups: Haiku and gpt-oss only (no Qwen groups, decision 15 Nov)
+  - {label: live_B, type: live, condition: control, focal_level: baseline, others_level: baseline, n: 30,
+     models: [anthropic/claude-haiku-4.5, openai/gpt-oss-20b]}

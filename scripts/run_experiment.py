@@ -1,0 +1,346 @@
+"""Full-experiment driver for Exp. 1-3 (prereg §3.4).
+
+    python scripts/run_experiment.py configs/exp1.yaml --dry-run      # FakeModel, counts + cost/time estimate
+    python scripts/run_experiment.py configs/exp3.yaml --include-secondary
+
+One YAML per experiment lists models (with their baseline / moderate / severe reasoning levels) and cells.
+Each cell expands into units: one agent (sm, oneshot) or one group / sequence / run (live, replay, shock,
+steady).
+
+Blocking: unit k of a cell belongs to block k % blocks, so every block contains every cell. Blocks run one
+after another; within a block, units from all cells are interleaved in a random order drawn from
+`order_seed` (recorded in the config), so drift over time (provider load, model updates) falls on blocks
+rather than on cells. The block id is written on every call record and every result.
+
+Units in a block run concurrently (thread pool); model calls are capped process-wide by
+engine.game.MAX_CONCURRENT_CALLS. Every model call goes through engine.game and is logged to
+runs/main/<exp>/calls_<model>.jsonl. A unit's outcome is appended to runs/main/<exp>/results.jsonl only
+when the unit is complete, so an interrupted run resumes by skipping unit_ids already in results.jsonl.
+
+Replay sequences for Exp. 3 come from a *_test split, which the driver opens only after
+`git tag v1.0-frozen` exists. A dry run never opens it (placeholder sequences are used).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import random
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import traceback
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from engine.game import (MAX_CONCURRENT_CALLS, AgentConfig, run_live_group, run_oneshot,  # noqa: E402
+                         run_replay, run_strategy_method)
+from engine.log import RunLogger, read_jsonl  # noqa: E402
+from engine.sequences import shock_sequence, steady_sequence  # noqa: E402
+
+GROUP_TYPES = {"live", "replay", "shock", "steady"}
+AGENT_TYPES = {"sm", "oneshot"}
+
+# $ per million tokens (input, output); verified on OpenRouter 14 Nov 2026 (pilot report §1).
+PRICES = {
+    "anthropic/claude-haiku-4.5": (1.00, 5.00),
+    "openai/gpt-oss-20b": (0.03, 0.14),
+    "qwen/qwen3-14b": (0.12, 0.24),
+}
+# Pilot-measured (output tokens incl. reasoning, latency s) per call. kind: sm | rg (repeated game).
+# gpt-oss and Qwen repeated-game values are not measured; the SM values are used.
+EST = {
+    ("anthropic/claude-haiku-4.5", "8000", "sm"): (2532, 22.0), ("anthropic/claude-haiku-4.5", "8000", "rg"): (1350, 20.0),
+    ("anthropic/claude-haiku-4.5", "1024", "sm"): (868, 8.3),   ("anthropic/claude-haiku-4.5", "1024", "rg"): (680, 16.0),
+    ("anthropic/claude-haiku-4.5", "0", "sm"): (86, 1.1),       ("anthropic/claude-haiku-4.5", "0", "rg"): (14, 1.7),
+    ("openai/gpt-oss-20b", "high", "sm"): (3050, 17.0),   ("openai/gpt-oss-20b", "high", "rg"): (3050, 17.0),
+    ("openai/gpt-oss-20b", "medium", "sm"): (800, 5.4),   ("openai/gpt-oss-20b", "medium", "rg"): (800, 5.4),
+    ("openai/gpt-oss-20b", "low", "sm"): (150, 1.2),      ("openai/gpt-oss-20b", "low", "rg"): (150, 1.2),
+    ("qwen/qwen3-14b", "None", "sm"): (2579, 52.0),       ("qwen/qwen3-14b", "None", "rg"): (2579, 52.0),
+    ("qwen/qwen3-14b", "0", "sm"): (86, 3.9),             ("qwen/qwen3-14b", "0", "rg"): (86, 3.9),
+}
+
+
+@dataclass
+class Unit:
+    unit_id: str
+    model: str
+    label: str
+    type: str
+    k: int                 # index within the cell
+    block: int             # replication block for F2
+    seed0: int
+    cell: dict = field(repr=False)
+
+
+def load_config(path) -> dict:
+    cfg = yaml.safe_load(Path(path).read_text())
+    validate(cfg)
+    return cfg
+
+
+def validate(cfg: dict):
+    blocks = int(cfg.get("blocks", 1))
+    if blocks < 3:
+        raise ValueError("every experiment runs in at least 3 blocks")
+    if "order_seed" not in cfg:
+        raise ValueError("config needs an order_seed for the within-block unit order")
+    for c in cfg["cells"]:
+        if c["type"] not in GROUP_TYPES | AGENT_TYPES:
+            raise ValueError(f"cell {c['label']}: unknown type {c['type']}")
+        if int(c["n"]) < blocks:
+            raise ValueError(f"cell {c['label']}: n={c['n']} < blocks={blocks}; a block would miss this cell")
+
+
+def _level(cfg, model, name):
+    """Resolve a level name to the model's reasoning_budget. Returns (defined, value)."""
+    levels = cfg["models"][model]
+    return (name in levels), levels.get(name)
+
+
+def expand(cfg: dict, include_secondary: bool = False) -> list[Unit]:
+    units, blocks = [], int(cfg.get("blocks", 1))
+    for c in cfg["cells"]:
+        if c.get("secondary") and not include_secondary:
+            continue
+        for model in c.get("models", list(cfg["models"])):
+            needed = [c[x] for x in ("level", "focal_level", "others_level") if x in c]
+            if not all(_level(cfg, model, lv)[0] for lv in needed):
+                continue                    # e.g. Qwen has no "moderate" level
+            for k in range(int(c["n"])):
+                units.append(Unit(unit_id=f"{model}|{c['label']}|{k}", model=model, label=c["label"], type=c["type"],
+                                  k=k, block=k % blocks, seed0=k * 10_000, cell=c))
+    return units
+
+
+def schedule(units: list[Unit], cfg: dict) -> list[list[Unit]]:
+    """Units grouped by block, in block order; each block shuffled with a seed derived from order_seed."""
+    out = []
+    for b in range(int(cfg.get("blocks", 1))):
+        bu = [u for u in units if u.block == b]
+        random.Random(int(cfg["order_seed"]) * 1000 + b).shuffle(bu)
+        out.append(bu)
+    return out
+
+
+class BlockLogger:
+    """Adds the unit's block id and unit_id to every call record."""
+
+    def __init__(self, log: RunLogger, **fields):
+        self.log, self.fields = log, fields
+        self.path = log.path
+
+    def write(self, **record):
+        self.log.write(**self.fields, **record)
+
+
+def cell_counts(units: list[Unit]) -> dict:
+    out: dict = {}
+    for u in units:
+        out[(u.model, u.label)] = out.get((u.model, u.label), 0) + 1
+    return out
+
+
+def is_frozen() -> bool:
+    try:
+        r = subprocess.run(["git", "tag", "-l", "v1.0-frozen"], cwd=ROOT, capture_output=True, text=True, check=True)
+        return r.stdout.strip() == "v1.0-frozen"
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def replay_sequences(source: str, n: int, dry_run: bool) -> list[tuple[str, list[list[int]]]]:
+    """n sequences, at most one per human group (sequences from the same group are not independent).
+    Groups and the subject within each group are drawn with seed 2026."""
+    if source.endswith("_test") and not is_frozen():
+        if dry_run:
+            return [(f"placeholder_{i}", steady_sequence()) for i in range(n)]
+        raise SystemExit(f"{source}: test split is closed until `git tag v1.0-frozen` (prereg §9).")
+    import numpy as np
+    import pandas as pd
+    df = pd.read_csv(ROOT / f"data/splits/{source}.csv")
+    rng = np.random.default_rng(2026)
+    groups = sorted(df.groupid.unique())
+    rng.shuffle(groups)
+    out = []
+    for g in groups:
+        d = df[df.groupid == g]
+        subj = rng.choice(sorted(d.subjectid.unique()))
+        s = d[d.subjectid == subj].sort_values("period")
+        if len(s) == 10:
+            out.append((f"{g}:{subj}", s[["other1", "other2", "other3"]].astype(int).values.tolist()))
+        if len(out) == n:
+            return out
+    raise SystemExit(f"{source}: only {len(out)} groups available, {n} requested")
+
+
+class Runner:
+    def __init__(self, cfg, out_dir: Path, model_factory, workers: int = 16, dry_run: bool = False):
+        self.cfg, self.out, self.factory, self.workers, self.dry_run = cfg, Path(out_dir), model_factory, workers, dry_run
+        self.out.mkdir(parents=True, exist_ok=True)
+        self.results_path = self.out / "results.jsonl"
+        self.errors_path = self.out / "errors.jsonl"
+        self._lock = threading.Lock()
+        self._logs: dict[str, RunLogger] = {}
+        self._seqs: dict[int, list] = {}
+
+    def done_ids(self) -> set[str]:
+        if not self.results_path.exists():
+            return set()
+        ids = set()
+        for line in self.results_path.read_text().splitlines():
+            if line.strip():
+                try:
+                    ids.add(json.loads(line)["unit_id"])
+                except json.JSONDecodeError:
+                    pass                    # a line torn by a hard kill is simply rerun
+        return ids
+
+    def _log(self, model) -> RunLogger:
+        with self._lock:
+            if model not in self._logs:
+                self._logs[model] = RunLogger(self.out / f"calls_{model.replace('/', '_')}.jsonl")
+            return self._logs[model]
+
+    def _agent(self, model, level_name, condition, groupmates="human", pressured=False):
+        _, budget = _level(self.cfg, model, level_name)
+        return AgentConfig(self.factory(model), model, condition=condition, reasoning_budget=budget,
+                           temperature=float(self.cfg.get("temperature", 1.0)), groupmates=groupmates,
+                           is_pressured=pressured)
+
+    def _sequences(self, n):
+        with self._lock:
+            if n not in self._seqs:
+                self._seqs[n] = replay_sequences(self.cfg.get("replay_source", "herrmann_N_dev"), n, self.dry_run)
+            return self._seqs[n]
+
+    def run_unit(self, u: Unit) -> dict:
+        c, exp = u.cell, self.cfg["experiment"]
+        log = BlockLogger(self._log(u.model), block=u.block, unit_id=u.unit_id)
+        run_id = f"{exp}|{u.label}"
+        cond = c.get("condition", "control")
+        if u.type in AGENT_TYPES:
+            ag = self._agent(u.model, c["level"], cond, c.get("groupmates", "human"),
+                             pressured=c["level"] != "baseline")
+            fn = run_strategy_method if u.type == "sm" else run_oneshot
+            v = fn(ag, 1, log, run_id=run_id, seed0=u.seed0, agent_offset=u.k)[0]
+            outcome = {"valid": v is not None, "value": v}
+        elif u.type == "live":
+            agents = [self._agent(u.model, c["focal_level"], cond, pressured=c["focal_level"] != "baseline")] + \
+                     [self._agent(u.model, c["others_level"], cond, pressured=c["others_level"] != "baseline")
+                      for _ in range(3)]
+            rounds = run_live_group(agents, log, f"{u.label}_g{u.k}", run_id=run_id, seed0=u.seed0)
+            outcome = {"rounds": rounds, "any_imputed": any(any(r["imputed"]) for r in rounds)}
+        else:
+            if u.type == "replay":
+                seq_id, seq = self._sequences(int(c["n"]))[u.k]
+            else:
+                seq_id, seq = u.type, (shock_sequence() if u.type == "shock" else steady_sequence())
+            ag = self._agent(u.model, c["focal_level"], cond, pressured=c["focal_level"] != "baseline")
+            out = run_replay(ag, seq, log, f"{u.label}_s{u.k}", run_id=run_id, seed0=u.seed0)
+            outcome = {"sequence_id": seq_id, "rounds": out, "any_imputed": any(r["imputed"] for r in out)}
+        rec = {"unit_id": u.unit_id, "experiment": exp, "model": u.model, "label": u.label, "type": u.type,
+               "k": u.k, "block": u.block, "seed0": u.seed0,
+               "levels": {x: c[x] for x in ("level", "focal_level", "others_level") if x in c},
+               "condition": cond, "groupmates": c.get("groupmates", "human"), "secondary": bool(c.get("secondary")),
+               "ts": time.time(), **outcome}
+        with self._lock, self.results_path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(rec, default=str) + "\n")
+        return rec
+
+    def _safe(self, u: Unit):
+        try:
+            return self.run_unit(u)
+        except Exception as e:  # noqa: BLE001  (unit stays undone -> rerun on resume)
+            with self._lock, self.errors_path.open("a", encoding="utf-8") as f:
+                f.write(json.dumps({"unit_id": u.unit_id, "error": f"{type(e).__name__}: {e}",
+                                    "trace": traceback.format_exc()[-2000:], "ts": time.time()}) + "\n")
+            return None
+
+    def run(self, units: list[Unit]) -> dict:
+        done = self.done_ids()
+        t0, ran, failed = time.time(), 0, 0
+        # A block finishes before the next starts, so each block is one contiguous stretch of time.
+        for block_units in schedule(units, self.cfg):
+            todo = [u for u in block_units if u.unit_id not in done]
+            with ThreadPoolExecutor(max_workers=self.workers) as pool:
+                res = list(pool.map(self._safe, todo))
+            ran += len(todo)
+            failed += sum(r is None for r in res)
+        return {"units_total": len(units), "skipped_done": len(units) - ran, "ran": ran,
+                "failed": failed, "wall_s": time.time() - t0}
+
+
+def estimate(out_dir: Path) -> list[dict]:
+    """Calls per model/level/kind from a (dry-run) call log, priced with pilot token + latency figures."""
+    import pandas as pd
+    rows = []
+    for f in sorted(Path(out_dir).glob("calls_*.jsonl")):
+        df = read_jsonl(f)
+        if "event" in df:
+            df = df[df.event.isna()]
+        df["kind"] = df.experiment.map({"strategy_method": "sm", "oneshot": "sm"}).fillna("rg")
+        df["level"] = df.reasoning_budget.map(lambda b: "None" if b is None or (isinstance(b, float) and pd.isna(b))
+                                              else str(int(b)) if isinstance(b, (int, float)) else str(b))
+        df["prompt_tok"] = (df.prompt_system.str.len() + df.prompt_user.str.len()) / 4
+        for (model, level, kind), g in df.groupby(["model", "level", "kind"]):
+            out_tok, lat = EST.get((model, level, kind), (0, 0.0))
+            pin, pout = PRICES.get(model, (0, 0))
+            calls = len(g) * (1.0 + 0.0)          # attempts beyond the first are rare (pilot: <1%)
+            usd = g.prompt_tok.sum() * pin / 1e6 + calls * out_tok * pout / 1e6
+            rows.append(dict(model=model, level=level, kind=kind, calls=len(g), usd=usd, call_seconds=calls * lat))
+    return rows
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("config")
+    ap.add_argument("--dry-run", action="store_true", help="FakeModel; writes to runs/main/_dryrun/<exp> and prints estimates")
+    ap.add_argument("--include-secondary", action="store_true")
+    ap.add_argument("--workers", type=int, default=16, help="concurrent units (model calls are capped separately)")
+    ap.add_argument("--out", default=None)
+    a = ap.parse_args()
+    cfg = load_config(a.config)
+    exp = cfg["experiment"]
+    units = expand(cfg, a.include_secondary)
+
+    if a.dry_run:
+        from engine.models import FakeModel
+        out = Path(a.out or ROOT / "runs/main/_dryrun" / exp)
+        if out.exists():
+            shutil.rmtree(out)              # dry-run output only
+        factory = lambda m: FakeModel(base=10, match_others=True)  # noqa: E731
+    else:
+        from dotenv import load_dotenv
+        from engine.models import OpenRouterModel
+        load_dotenv(ROOT / ".env")
+        out = Path(a.out or ROOT / "runs/main" / exp)
+        factory = OpenRouterModel
+
+    print(f"{exp}: {len(units)} units in {len(cell_counts(units))} model x cell combinations"
+          f"{' (incl. secondary)' if a.include_secondary else ''}")
+    for (m, lab), n in sorted(cell_counts(units).items()):
+        print(f"  {m:28s} {lab:24s} {n}")
+    summary = Runner(cfg, out, factory, a.workers, a.dry_run).run(units)
+    print("run:", summary)
+
+    if a.dry_run:
+        import pandas as pd
+        est = pd.DataFrame(estimate(out))
+        print(est.assign(usd=est.usd.round(2), hours_sequential=(est.call_seconds / 3600).round(1))
+              .drop(columns="call_seconds").to_string(index=False))
+        tot_calls, tot_usd, tot_s = int(est.calls.sum()), est.usd.sum(), est.call_seconds.sum()
+        print(f"TOTAL {exp}: calls={tot_calls}  est_usd={tot_usd:.2f}  "
+              f"sequential={tot_s / 3600:.1f} h  with {MAX_CONCURRENT_CALLS} concurrent calls ≈ {tot_s / 3600 / MAX_CONCURRENT_CALLS:.1f} h "
+              f"(lower bound; live rounds are sequential within a group)")
+
+
+if __name__ == "__main__":
+    main()

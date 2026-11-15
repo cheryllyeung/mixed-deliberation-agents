@@ -1,0 +1,169 @@
+"""Tests for scripts/run_experiment.py: cell expansion counts and resume after interruption."""
+import importlib.util
+import json
+import sys
+import threading
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from engine.models import FakeModel  # noqa: E402
+
+spec = importlib.util.spec_from_file_location("run_experiment", ROOT / "scripts/run_experiment.py")
+rx = importlib.util.module_from_spec(spec)
+sys.modules["run_experiment"] = rx
+spec.loader.exec_module(rx)
+
+CFG = {
+    "experiment": "t",
+    "temperature": 1.0,
+    "blocks": 3,
+    "order_seed": 7,
+    "replay_source": "herrmann_N_test",
+    "models": {"fake/a": {"baseline": 8000, "severe": 0}, "fake/b": {"baseline": "high"}},
+    "cells": [
+        {"label": "sm_c", "type": "sm", "condition": "control", "level": "baseline", "n": 6},
+        {"label": "sm_sev", "type": "sm", "condition": "control", "level": "severe", "n": 3},     # fake/b: no severe
+        {"label": "os", "type": "oneshot", "condition": "rrr_time_pressure", "level": "baseline", "n": 3},
+        {"label": "live_E", "type": "live", "focal_level": "severe", "others_level": "baseline", "n": 3,
+         "models": ["fake/a"]},
+        {"label": "rep", "type": "replay", "focal_level": "baseline", "n": 3},
+        {"label": "shk", "type": "shock", "focal_level": "baseline", "n": 3},
+        {"label": "sec", "type": "steady", "focal_level": "baseline", "n": 3, "secondary": True},
+    ],
+}
+# calls per unit: sm / oneshot 1, live 40, replay / shock / steady 10
+EXPECTED = {("fake/a", "sm_c"): 6, ("fake/b", "sm_c"): 6, ("fake/a", "sm_sev"): 3,
+            ("fake/a", "os"): 3, ("fake/b", "os"): 3, ("fake/a", "live_E"): 3,
+            ("fake/a", "rep"): 3, ("fake/b", "rep"): 3, ("fake/a", "shk"): 3, ("fake/b", "shk"): 3}
+CALLS = 6 * 2 + 3 + 3 * 2 + 3 * 40 + 3 * 10 * 2 + 3 * 10 * 2
+
+
+class Counting:
+    """Model factory; counts calls; optionally raises once `fail_after` calls have been made."""
+
+    def __init__(self, fail_after=None):
+        self.n, self.fail_after, self.lock = 0, fail_after, threading.Lock()
+
+    def __call__(self, model_name):
+        outer = self
+
+        class M(FakeModel):
+            def complete(self, system, user, **kw):
+                with outer.lock:
+                    outer.n += 1
+                    if outer.fail_after is not None and outer.n > outer.fail_after:
+                        raise ConnectionError("simulated interruption")
+                return super().complete(system, user, **kw)
+        return M(base=10, match_others=True)
+
+
+def test_cell_counts_and_secondary():
+    units = rx.expand(CFG)
+    assert rx.cell_counts(units) == EXPECTED
+    assert len({u.unit_id for u in units}) == len(units)
+    assert {u.block for u in units if u.label == "sm_c"} == {0, 1, 2}
+    with_sec = rx.cell_counts(rx.expand(CFG, include_secondary=True))
+    assert with_sec[("fake/a", "sec")] == 3 and with_sec[("fake/b", "sec")] == 3
+
+
+def test_real_configs_expand():
+    for name, models in [("exp1", 3), ("exp2", 3), ("exp3", 2)]:
+        cfg = rx.load_config(ROOT / f"configs/{name}.yaml")
+        units = rx.expand(cfg)
+        assert {u.model for u in units} == set(list(cfg["models"])[:models])
+    e2 = rx.cell_counts(rx.expand(rx.load_config(ROOT / "configs/exp2.yaml")))
+    assert ("qwen/qwen3-14b", "budget_moderate") not in e2 and e2[("qwen/qwen3-14b", "budget_severe")] == 100
+    e1 = rx.cell_counts(rx.expand(rx.load_config(ROOT / "configs/exp1.yaml")))
+    assert ("qwen/qwen3-14b", "live_B") not in e1
+
+
+def test_dry_run_does_not_open_test_split(tmp_path, monkeypatch):
+    monkeypatch.setattr(rx, "is_frozen", lambda: False)
+    seqs = rx.replay_sequences("herrmann_N_test", 3, dry_run=True)
+    assert [s[0] for s in seqs] == ["placeholder_0", "placeholder_1", "placeholder_2"]
+    with pytest.raises(SystemExit):
+        rx.replay_sequences("herrmann_N_test", 3, dry_run=False)
+
+
+def test_full_run_counts(tmp_path, monkeypatch):
+    monkeypatch.setattr(rx, "is_frozen", lambda: False)
+    f = Counting()
+    s = rx.Runner(CFG, tmp_path, f, workers=8, dry_run=True).run(rx.expand(CFG))
+    assert s["ran"] == sum(EXPECTED.values()) and s["failed"] == 0
+    assert f.n == CALLS
+    res = [json.loads(x) for x in (tmp_path / "results.jsonl").read_text().splitlines()]
+    assert len(res) == sum(EXPECTED.values())
+    live = [r for r in res if r["type"] == "live"]
+    assert all(len(r["rounds"]) == 10 and r["any_imputed"] is False for r in live)
+
+
+def test_resume_skips_completed_units(tmp_path, monkeypatch):
+    monkeypatch.setattr(rx, "is_frozen", lambda: False)
+    units = rx.expand(CFG)
+    # first run is interrupted after 60 model calls: some units finish, the rest fail
+    s1 = rx.Runner(CFG, tmp_path, Counting(fail_after=60), workers=4, dry_run=True).run(units)
+    assert s1["failed"] > 0
+    done1 = rx.Runner(CFG, tmp_path, Counting(), dry_run=True).done_ids()
+    assert 0 < len(done1) < len(units)
+    f2 = Counting()
+    s2 = rx.Runner(CFG, tmp_path, f2, workers=4, dry_run=True).run(units)
+    assert s2["skipped_done"] == len(done1) and s2["failed"] == 0
+    res = [json.loads(x) for x in (tmp_path / "results.jsonl").read_text().splitlines()]
+    ids = [r["unit_id"] for r in res]
+    assert len(ids) == len(set(ids)) == len(units)            # every unit exactly once
+    per_unit = {"sm": 1, "oneshot": 1, "live": 40, "replay": 10, "shock": 10, "steady": 10}
+    assert f2.n == sum(per_unit[u.type] for u in units if u.unit_id not in done1)
+    # a third run does nothing
+    f3 = Counting()
+    s3 = rx.Runner(CFG, tmp_path, f3, dry_run=True).run(units)
+    assert s3["ran"] == 0 and f3.n == 0
+
+
+def test_every_block_contains_every_cell_balanced():
+    units = rx.expand(CFG)
+    blocks = rx.schedule(units, CFG)
+    assert len(blocks) == 3 and sum(len(b) for b in blocks) == len(units)
+    cells = {(u.model, u.label) for u in units}
+    for b, bu in enumerate(blocks):
+        assert {(u.model, u.label) for u in bu} == cells
+        assert all(u.block == b for u in bu)
+    for cell, n in EXPECTED.items():
+        per_block = [sum((u.model, u.label) == cell for u in bu) for bu in blocks]
+        assert max(per_block) - min(per_block) <= 1 and sum(per_block) == n
+
+
+def test_within_block_order_is_interleaved_and_seeded():
+    units = rx.expand(CFG)
+    a = [u.unit_id for u in rx.schedule(units, CFG)[0]]
+    assert a == [u.unit_id for u in rx.schedule(units, CFG)[0]]                    # deterministic
+    assert a != [u.unit_id for u in rx.schedule(units, dict(CFG, order_seed=8))[0]]  # seed matters
+    labels = [x.split("|")[1] for x in a]
+    runs = 1 + sum(labels[i] != labels[i - 1] for i in range(1, len(labels)))
+    assert runs > len(set(labels))          # cells are mixed, not run one after another
+
+
+def test_validate_rejects_too_few_blocks_or_units():
+    with pytest.raises(ValueError):
+        rx.validate(dict(CFG, blocks=2))
+    with pytest.raises(ValueError):
+        rx.validate({k: v for k, v in CFG.items() if k != "order_seed"})
+    bad = dict(CFG, cells=CFG["cells"] + [{"label": "tiny", "type": "sm", "level": "baseline", "n": 2}])
+    with pytest.raises(ValueError):
+        rx.validate(bad)
+    for name in ("exp1", "exp2", "exp3"):
+        rx.load_config(ROOT / f"configs/{name}.yaml")       # real configs pass
+
+
+def test_block_id_on_every_record_and_blocks_run_in_order(tmp_path, monkeypatch):
+    import pandas as pd
+    monkeypatch.setattr(rx, "is_frozen", lambda: False)
+    rx.Runner(CFG, tmp_path, Counting(), workers=8, dry_run=True).run(rx.expand(CFG))
+    calls = pd.concat([pd.read_json(f, lines=True) for f in tmp_path.glob("calls_*.jsonl")])
+    assert calls.block.notna().all() and set(calls.block) == {0, 1, 2}
+    assert calls.unit_id.str.split("|").str[-1].astype(int).mod(3).eq(calls.block).all()
+    res = [json.loads(x) for x in (tmp_path / "results.jsonl").read_text().splitlines()]
+    order = [r["block"] for r in res]
+    assert order == sorted(order)           # every block-0 unit finished before block 1 started

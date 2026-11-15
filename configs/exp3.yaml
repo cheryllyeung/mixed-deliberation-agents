@@ -1,0 +1,30 @@
+# Exp. 3 — Group dynamics (prereg §3.4). Haiku and gpt-oss only.
+# Primary focal pressure = severe; moderate cells are `secondary: true` and run only with --include-secondary.
+# n per cell = groups / sequences / runs: 50 for primary (severe) cells, 30 for secondary (moderate) cells.
+experiment: exp3
+temperature: 1.0
+blocks: 3            # every block contains every cell
+order_seed: 20261202   # within-block random order of units
+replay_source: herrmann_N_test     # opened only after `git tag v1.0-frozen`; the driver enforces this
+
+models:
+  anthropic/claude-haiku-4.5: {baseline: 8000, moderate: 1024, severe: 0}
+  openai/gpt-oss-20b:         {baseline: high, moderate: medium, severe: low}
+
+cells:
+  # --- primary (severe) ---
+  - {label: A_replay_unpressured, type: replay, focal_level: baseline, n: 50}
+  - {label: B_live_none,          type: live, focal_level: baseline, others_level: baseline, n: 50}
+  - {label: C_replay_severe,      type: replay, focal_level: severe,   n: 50}
+  - {label: D_live_all_severe,    type: live, focal_level: severe,   others_level: severe,   n: 50}
+  - {label: E_live_focal_severe,  type: live, focal_level: severe,   others_level: baseline, n: 50}
+  - {label: shock_unpressured,    type: shock,  focal_level: baseline, n: 50}
+  - {label: steady_unpressured,   type: steady, focal_level: baseline, n: 50}
+  - {label: shock_severe,         type: shock,  focal_level: severe,   n: 50}
+  - {label: steady_severe,        type: steady, focal_level: severe,   n: 50}
+  # --- secondary (moderate), run if time allows ---
+  - {label: C_replay_moderate,     type: replay, focal_level: moderate, n: 30, secondary: true}
+  - {label: D_live_all_moderate,   type: live, focal_level: moderate, others_level: moderate, n: 30, secondary: true}
+  - {label: E_live_focal_moderate, type: live, focal_level: moderate, others_level: baseline, n: 30, secondary: true}
+  - {label: shock_moderate,        type: shock,  focal_level: moderate, n: 30, secondary: true}
+  - {label: steady_moderate,       type: steady, focal_level: moderate, n: 30, secondary: true}

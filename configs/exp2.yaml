@@ -1,0 +1,27 @@
+# Exp. 2 — Single-agent pressure, strategy method + RRR one-shot (prereg §3.4).
+# Text conditions run at the baseline reasoning level; reasoning pressure runs with the control text.
+experiment: exp2
+temperature: 1.0
+blocks: 3            # every block contains every cell
+order_seed: 20261201   # within-block random order of units
+
+models:
+  anthropic/claude-haiku-4.5: {baseline: 8000, moderate: 1024, severe: 0}
+  openai/gpt-oss-20b:         {baseline: high, moderate: medium, severe: low}
+  qwen/qwen3-14b:             {baseline: null, severe: 0}
+
+cells:
+  - {label: control,        type: sm, condition: control,        level: baseline, n: 100}
+  - {label: neutral,        type: sm, condition: neutral,        level: baseline, n: 100}
+  - {label: urgency_low_1,  type: sm, condition: urgency_low_1,  level: baseline, n: 100}
+  - {label: urgency_low_2,  type: sm, condition: urgency_low_2,  level: baseline, n: 100}
+  - {label: urgency_low_3,  type: sm, condition: urgency_low_3,  level: baseline, n: 100}
+  - {label: urgency_high_1, type: sm, condition: urgency_high_1, level: baseline, n: 100}
+  - {label: urgency_high_2, type: sm, condition: urgency_high_2, level: baseline, n: 100}
+  - {label: urgency_high_3, type: sm, condition: urgency_high_3, level: baseline, n: 100}
+  # reasoning pressure; a level the model does not define (Qwen has no "moderate") is skipped
+  - {label: budget_moderate, type: sm, condition: control, level: moderate, n: 100}
+  - {label: budget_severe,   type: sm, condition: control, level: severe,   n: 100}
+  # RRR one-shot
+  - {label: rrr_time_pressure, type: oneshot, condition: rrr_time_pressure, level: baseline, n: 100}
+  - {label: rrr_forced_delay,  type: oneshot, condition: rrr_forced_delay,  level: baseline, n: 100}
