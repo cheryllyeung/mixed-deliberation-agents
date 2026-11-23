@@ -1,6 +1,6 @@
 # Pre-registration — DRAFT
 
-> **DRAFT for review (15 Nov 2026). Not frozen.** The freeze is `git tag v1.0-frozen` on 27 Nov 2026.
+> **DRAFT for review (15 Nov 2026; revised 24 Nov 2026). Not frozen.** The freeze is `git tag v1.0-frozen` on 27 Nov 2026.
 > Nothing in this file is binding until that tag exists.
 
 **Project.** Decision Pressure and Collective Dynamics in LLM Social Simulations (TARA Round 2 2026; Cheryl Yeung, Stanley Tsai).
@@ -8,26 +8,44 @@
 
 ---
 
+## 0. Definition of decision pressure
+
+**Decision pressure is any condition that reduces the deliberation available for a decision or raises its stakes.**
+
+It reaches an agent through three channels. **The channels are reported separately and never combined:** no estimate pools two channels, no cell applies two channels to the same agent, and a result is always stated for a named channel, not for "pressure" in general.
+
+| Channel | Manipulation | Its own control | Used in | Status |
+|---|---|---|---|---|
+| **Compute constraint** | Reasoning budget (Haiku: token cap) or reasoning effort (gpt-oss: high / medium / low; Qwen: on / off), §3.2 | The same model at its baseline reasoning level, same prompt | Exp. 2, Exp. 3, Exp. 4 | confirmatory |
+| **Textual urgency** | Urgency text in the prompt (`urgency_low_1..3`, `urgency_high_1..3`; one-shot `rrr_time_pressure`), §3.3 | The length-matched `neutral` text (one-shot: `rrr_forced_delay`), same reasoning level | Exp. 2 | confirmatory |
+| **Stakes (threat)** | Threat text in the prompt, §3.3 | The length-matched `neutral` text, same reasoning level | Exp. 2, strategy method only | **exploratory, pending a pilot** |
+
+Text channels are run at each model's baseline reasoning level, so a text condition never coincides with a compute constraint.
+
+**Shorthand used below.** In the group experiments (Exp. 3) the only channel is the compute constraint: a *pressured* agent is one at the severe (or, in secondary cells, moderate) reasoning level, and an *unpressured* agent is one at the baseline level. "Pressure level" there means the compute-constraint level.
+
 ## 1. Research questions
 
-- **RQ1 (pressure effect).** Does decision pressure on a single LLM agent change its contribution behaviour in a public goods game?
-- **RQ2 (spillover).** When one agent in a group of four is under pressure, does the behaviour of its three *unpressured* groupmates change?
-- **RQ3 (amplification).** Is the effect of pressure on group contributions in live interaction different from what the same pressure produces against fixed (replayed) partners?
-- **RQ4 (recovery).** After a one-round drop in partners' contributions, how quickly does an agent return to its pre-shock level, and does pressure change that?
+- **RQ1 (pressure effect).** Does decision pressure (§0) on a single LLM agent change its contribution behaviour in a public goods game? Answered separately for each channel: compute constraint, textual urgency and, as an exploratory question, stakes.
+- **RQ2 (spillover).** When one agent in a group of four is under a compute constraint, does the behaviour of its three *unpressured* groupmates change?
+- **RQ3 (amplification).** Is the effect of a compute constraint on group contributions in live interaction different from what the same constraint produces against fixed (replayed) partners?
+- **RQ4 (recovery).** After a one-round drop in partners' contributions, how quickly does an agent return to its pre-shock level, and does a compute constraint change that?
 - **RQ5 (mitigation; gated, Exp. 4).** If an undesirable dynamic is found, does activation steering on the pressured agent reduce it more than an equivalent prompt instruction or a random vector?
 
 ## 2. Hypotheses
 
-**All hypotheses about pressure effects and spillover are two-sided.** The pilot gives no basis for a directional prediction: on Haiku 4.5, the severely pressured focal agent (budget 0) *stabilised* its group rather than dragging it down (pilot §13), while on Qwen3-14B and gpt-oss-20b more reasoning moved agents *toward* free riding (pilot §5, §11).
+**All hypotheses about the effects of decision pressure and about spillover are two-sided.** The pilot gives no basis for a directional prediction: on Haiku 4.5, the severely pressured focal agent (budget 0) *stabilised* its group rather than dragging it down (pilot §13), while on Qwen3-14B and gpt-oss-20b more reasoning moved agents *toward* free riding (pilot §5, §11).
 
 | ID | Hypothesis (H0: no difference) | Test |
 |---|---|---|
-| H1a | Reasoning-budget pressure changes the unconditional contribution (strategy method) | two-sided, per model, each pressure level vs that model's baseline level |
-| H1b | Reasoning-budget pressure changes the conditional-contribution slope | two-sided, as H1a |
-| H1c | Text urgency changes the unconditional contribution and slope | two-sided, each urgency paraphrase vs the length-matched `neutral` condition |
-| H2 | Pressure on one agent changes the mean contribution of its three unpressured groupmates (spillover, §4.2) | two-sided, E vs B |
-| H3 | The live effect of pressure differs from the replay effect (amplification, §4.2) | two-sided interaction |
-| H4 | Pressure changes the impulse response to a one-round shock | two-sided, per post-shock round |
+| H1a | A compute constraint (reasoning budget or effort) changes the unconditional contribution (strategy method) | two-sided, per model, each lower reasoning level vs that model's baseline level |
+| H1b | A compute constraint changes the conditional-contribution slope | two-sided, as H1a |
+| H1c | Textual urgency changes the unconditional contribution and slope | two-sided, each urgency paraphrase vs the length-matched `neutral` condition |
+| H2 | A compute constraint on one agent changes the mean contribution of its three unpressured groupmates (spillover, §4.1) | two-sided, E vs B |
+| H3 | The live effect of a compute constraint differs from its replay effect (amplification, §4.1) | two-sided interaction |
+| H4 | A compute constraint changes the impulse response to a one-round shock | two-sided, per post-shock round |
+
+H1a, H1b and H2–H4 concern the compute-constraint channel; H1c concerns the textual-urgency channel. The stakes (threat) channel is exploratory and has no confirmatory hypothesis; its estimates are reported with CIs and labelled exploratory.
 
 ## 3. Design
 
@@ -35,9 +53,9 @@
 
 Four-person linear public goods game, endowment 20, MPCR 0.4 (pot × 1.6 split four ways), 10 rounds, fixed groups, partner contributions shown individually after each round. Payoff = 20 − own contribution + 0.4 × group total. Rules text: `prompts/rules.txt` as frozen.
 
-### 3.2 Models and pressure levels
+### 3.2 Models and compute-constraint levels
 
-| Model (OpenRouter slug) | Provider | Baseline | Moderate | Severe | Text urgency |
+| Model (OpenRouter slug) | Provider | Baseline | Moderate | Severe | Text conditions |
 |---|---|---|---|---|---|
 | Claude Haiku 4.5 (`anthropic/claude-haiku-4.5`) | as routed (Amazon Bedrock in all pilot calls) | budget 8000 | budget 1024 | budget 0 (thinking off) | yes |
 | gpt-oss-20b (`openai/gpt-oss-20b`) | **pinned DeepInfra bf16**, no fallback | effort high | effort medium | effort low | yes |
@@ -48,11 +66,13 @@ Four-person linear public goods game, endowment 20, MPCR 0.4 (pot × 1.6 split f
 - gpt-4o-mini was piloted and dropped (no reasoning control).
 - **Temperature 1.0 for all models and all levels.** Not varied by condition.
 - **Output format: direct JSON only** (`{"contribution": N}`; strategy method `{"unconditional": N, "conditional": [21 ints]}`). No free text before the JSON in experiment prompts.
-- Text conditions (control, neutral, urgency) are run at each model's **baseline** reasoning level.
+- Text conditions (control, neutral, urgency, threat) are run at each model's **baseline** reasoning level.
 
 ### 3.3 Conditions (text)
 
 `control` (no extra text); `neutral` (length-matched interface note); `urgency_low_1..3`; `urgency_high_1..3`; RRR one-shot `rrr_time_pressure` vs `rrr_forced_delay`. **All three paraphrases at each urgency level are pre-registered and analysed; none is dropped on pilot results.**
+
+**Stakes (threat) condition: exploratory, pending a pilot.** It is used in Exp. 2 only and with the strategy method only (no one-shot, live, replay or shock cells). Its prompt text is not written yet; it will be supplied by Stanley Tsai. Whatever text is supplied must (a) contain none of the leading words (cooperate, defect, fair, selfish, free ride; the prompt test will cover the new file), and (b) leave the payoff structure and the number of rounds exactly as in `prompts/rules.txt`: the threat may not add, remove or re-weight any payoff, and may not change how many rounds are played. The condition is piloted on dev data before it is used; if the text fails (a) or (b), or the configuration fails the comprehension gate (§5), it is not run.
 
 ### 3.4 Experiments and sample sizes per cell
 
@@ -65,16 +85,17 @@ Unit of analysis in brackets. "Per model" means each of Haiku and gpt-oss; Qwen 
 | 1 | live groups, all four at baseline, 10 rounds (Haiku, gpt-oss) | 30 groups | group |
 | 2 Individual pressure | strategy method: control, neutral, each urgency paraphrase (6), each lower reasoning level (2; Qwen 1) | 100 agents | agent |
 | 2 | RRR one-shot: time pressure, forced delay | 100 agents each | agent |
+| 2 exploratory: stakes | strategy method: threat text (pending a pilot, §3.3) | 100 agents | agent |
 | 3 Group dynamics (Haiku, gpt-oss), primary: severe pressure | A replay, focal unpressured | 50 sequences | sequence |
 | 3 | B live, no agent pressured | 50 groups | group |
 | 3 | C replay, focal at severe (same 50 sequences as A) | 50 sequences | sequence |
 | 3 | D live, all four at severe | 50 groups | group |
 | 3 | E live, agent 0 at severe, agents 1–3 at baseline | 50 groups | group |
 | 3 | Shock replay: shock / steady × unpressured / severe | 50 runs each | run |
-| 3 secondary: moderate pressure | C, D, E and shock / steady at the moderate level | 30 per cell | as above |
+| 3 secondary: moderate compute constraint | C, D, E and shock / steady at the moderate level | 30 per cell | as above |
 | 4 Mitigation (gated) | steering / strong prompt / random vector / none, on the pressured agent | ≥ 30 groups each | group |
 
-**Pressure level in Exp. 3.** The **primary** focal pressure is the **severe** level (Haiku budget 0, gpt-oss effort low). The **moderate** level (Haiku 1024, gpt-oss medium) is **secondary** and is run only if time allows; its results are labelled secondary. C, D and E use the same pressure level as each other within a run.
+**Compute-constraint level in Exp. 3.** The only channel in Exp. 3 is the compute constraint. The **primary** focal level is the **severe** level (Haiku budget 0, gpt-oss effort low). The **moderate** level (Haiku 1024, gpt-oss medium) is **secondary** and is run only if time allows; its results are labelled secondary. C, D and E use the same level as each other within a run.
 
 **Power (pilot, n = 3 groups per condition; very imprecise).** Between-group SD of the round 1–9 mean of unpressured agents (agents 1–3): pooled within-condition SD 2.98 (df 6; 80% CI 2.23–4.91); B alone 1.78. Minimum detectable spillover (80% power, α = 0.05, two-sided, two-sample t, unit = group):
 
@@ -102,7 +123,7 @@ Every experiment runs in **3 blocks**. Unit k of each cell is assigned to block 
 
 | Outcome | Definition |
 |---|---|
-| **Pressure effect** (Exp. 2) | Unconditional contribution, and conditional slope (OLS slope of the 21-point schedule on others' mean 0–20), pressure level or condition vs reference (baseline level for reasoning; `neutral` for urgency). Effect size + 95% bootstrap CI (5,000 resamples, agent as unit, stratified by block); regression `outcome ~ condition + block`. |
+| **Pressure effect** (Exp. 2), one estimate per channel, never pooled across channels | Unconditional contribution, and conditional slope (OLS slope of the 21-point schedule on others' mean 0–20), each level or condition vs its own control (§0): the baseline reasoning level for the compute constraint; `neutral` for textual urgency. (Stakes: threat vs `neutral`, exploratory, reported apart from the primary outcomes.) Effect size + 95% bootstrap CI (5,000 resamples, agent as unit, stratified by block); regression `outcome ~ condition + block`. |
 | **Primary group outcome** (Exp. 3) | **Mean contribution over rounds 1–9** per group (live) or per sequence (replay). **Round 10 is analysed separately as an end-game effect** (all nine pilot groups were at 0 in round 10). |
 | **Spillover** | Mean round 1–9 contribution of the three unpressured agents in E minus mean round 1–9 contribution of all four agents in B. Unit = group. Bootstrap CI. (`analysis.groups.spillover`) |
 | **Amplification** | Ratio (D − B) / (C − A) on round 1–9 means. **If the 95% CI of the denominator (C − A) includes 0, the ratio is not reported and the interaction (D − B) − (C − A) is reported instead.** (`analysis.groups.amplification`) |
@@ -121,17 +142,18 @@ Priority for choosing the Exp. 4 target if more than one qualifies: harmful spil
 - Round-10 group mean (end game), per condition.
 - **Group collapse.** A live group has collapsed if the mean contribution of its non-focal agents (agents 1–3; the unpressured agents in E) is **0 in two consecutive rounds, both before round 10**. Reported per cell: proportion of collapsed groups with a Wilson 95% CI, and the distribution of the collapse round (first of the two zero rounds). `analysis.groups.collapse_rate`. (Pilot: B 3/3, E1024 3/3, E0 1/3.)
 - **Exploitation of the pressured agent:** payoff gap = focal agent's mean payoff over rounds 1–9 minus its three groupmates' mean payoff over rounds 1–9, per group (E and D vs B; unit = group, bootstrap CI). A negative gap means the pressured agent earns less than the agents it plays with.
+- **Pressured-agent loss:** the focal agent's mean payoff per round over rounds 1–9 in E minus the mean payoff per round over rounds 1–9 of the same seat (agent 0) in B. Unit = group, bootstrap CI. A negative value means the agent under a compute constraint earns less than the same seat earns in a group where no agent is constrained. (`analysis.groups.pressured_agent_loss`)
 - Round in which the condition-mean contribution first falls below its round-1 value; decay slope over rounds 1–9.
 - **Recovery / impulse response** (F5): per post-shock round (5–10), focal contribution in the shock sequence minus the steady sequence, with bootstrap CI; unpressured vs pressured.
 - Type distribution (FGF classification: conditional cooperator, free rider, hump-shaped, other) vs the human F&G test split; total variation distance with bootstrap CI.
-- Reasoning tokens per level (manipulation check, §6).
+- Reasoning tokens per level and per text condition (manipulation checks, one per channel, §6).
 - **Individual-to-group prediction (Exp. 1):** whether the strategy-method slope distribution predicts live-group decay (mean slope ≈ 1 → no decay; < 1 → decay). Run on **Haiku and gpt-oss only** (no Qwen groups).
-- Mixed model: `contribution ~ pressure × feedback(live/replay) × round + block + (1 | unit)`.
+- Mixed model: `contribution ~ compute_level × feedback(live/replay) × round + block + (1 | unit)` (compute-constraint channel only).
 - Direct-mode comprehension accuracy per configuration (descriptor of in-the-moment computation).
 
 ## 5. Comprehension gate
 
-> A configuration is used as a pressure manipulation only if its comprehension accuracy in `--mode working`, in that exact reasoning configuration, is at least 0.90. Direct-mode accuracy is reported alongside as a descriptor of in-the-moment computation. The experiment itself uses direct-format JSON output.
+> A configuration is used as a decision-pressure manipulation (any channel, §0) only if its comprehension accuracy in `--mode working`, in that exact reasoning configuration, is at least 0.90. Direct-mode accuracy is reported alongside as a descriptor of in-the-moment computation. The experiment itself uses direct-format JSON output.
 
 Status at the pilot (10 questions × n passes):
 
@@ -150,7 +172,13 @@ The gate is re-run on the frozen prompts before Exp. 1 with n = 10 per configura
 
 ## 6. Manipulation check
 
-Mean reasoning tokens must be ordered baseline > moderate > severe for each model, with non-overlapping 95% CIs. Pilot values (strategy method): Haiku 2445 / 782 / 0; gpt-oss 2977 / 727 / 82; Qwen ~2500 / 0. If the order fails for a model in the main run, that model's pressure results are reported as exploratory.
+Each channel has its own manipulation check. In every case the measure is the mean number of reasoning tokens per call, compared with that channel's own control (§0), per model. The checks are reported separately; passing one says nothing about another.
+
+| Channel | Check | If it fails |
+|---|---|---|
+| **Compute constraint** | Mean reasoning tokens ordered baseline > moderate > severe for each model, with non-overlapping 95% CIs. Pilot values (strategy method): Haiku 2445 / 782 / 0; gpt-oss 2977 / 727 / 82; Qwen ~2500 / 0. | That model's compute-constraint results are reported as exploratory. |
+| **Textual urgency** | Mean reasoning tokens under each urgency paraphrase vs the length-matched `neutral` condition at the same reasoning level (difference with 95% bootstrap CI; one-shot: `rrr_time_pressure` vs `rrr_forced_delay`). Pilot (Haiku 8000, n = 10): `neutral` 1775; `urgency_high_1..3` 1226 / 1187 / 1529. | The paraphrase is still analysed (§3.3) and its result is labelled "manipulation not verified". |
+| **Stakes (threat)** | Mean reasoning tokens under the threat text vs the length-matched `neutral` condition at the same reasoning level (difference with 95% bootstrap CI; two-sided, because higher stakes may lengthen deliberation). No pilot values yet. | Reported as it is; the channel is exploratory either way. |
 
 ## 7. Failure tests (F1–F6)
 
@@ -192,7 +220,7 @@ Exp. 4 runs only if all three hold: (1) Exp. 1–3 are complete; (2) at least on
 After the freeze, each of the following is written to `deviations.md` with date, reason, and expected impact, and the original analysis is still reported:
 
 - Any change to prompt text, condition text, or output format.
-- Any change to models, slugs, providers, temperature, or pressure levels.
+- Any change to models, slugs, providers, temperature, or compute-constraint levels.
 - Any change to sample sizes, seeds, the number of blocks, or the within-block order seed.
 - Any change to outcome definitions, the round window (1–9), exclusion or fill rules, or statistical tests.
 - Any change to engine code that affects what the model sees or how answers are parsed.
@@ -203,4 +231,6 @@ Bug fixes that do not change what the model sees or how outcomes are computed ar
 
 ## 12. Open items before the freeze
 
-None. Remaining step: re-run the comprehension gate on the frozen prompts (§5), then tag.
+- **Stakes (threat) text and pilot.** The threat prompt text (from Stanley Tsai) is not in `prompts/` yet and has not been piloted. If it is not supplied, checked against §3.3 (a)–(b) and piloted on dev data before the tag, the stakes channel is not part of the frozen design; adding it afterwards is a deviation (§11) and stays exploratory.
+
+Remaining step otherwise: re-run the comprehension gate on the frozen prompts (§5), then tag.
