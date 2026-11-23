@@ -71,6 +71,13 @@ class OpenRouterModel:
 
     TIMEOUT_S = 180.0  # per-request HTTP timeout; a timed-out attempt counts as one retry
 
+    # HTTP 429 (rate limit) has its own retry budget and back-off, separate from timeouts / other errors.
+    RATE_LIMIT_ATTEMPTS = 6        # attempts that may end in a 429 before the call fails
+    RATE_LIMIT_BASE_S = 5.0        # wait after the 1st 429; doubles after each further one
+    RATE_LIMIT_CAP_S = 120.0       # longest computed wait
+    RATE_LIMIT_JITTER = 0.5        # the wait is multiplied by uniform(1, 1 + jitter), then capped
+    RETRY_AFTER_MAX_S = 600.0      # a Retry-After header is honoured up to this many seconds
+
     def __init__(self, model: str, api_key: str | None = None, max_retries: int = 3, timeout_s: float | None = None):
         from openai import OpenAI
         self.model = model
@@ -97,12 +104,36 @@ class OpenRouterModel:
             extra["provider"] = {"order": list(order), "allow_fallbacks": False}
         return extra
 
+    @staticmethod
+    def _retry_after_s(exc) -> float | None:
+        """Seconds from a Retry-After header (delta-seconds or an HTTP date), or None."""
+        headers = getattr(getattr(exc, "response", None), "headers", None)
+        value = headers.get("retry-after") if headers is not None else None
+        if value is None:
+            return None
+        try:
+            return max(0.0, float(value))
+        except (TypeError, ValueError):
+            try:
+                from email.utils import parsedate_to_datetime
+                return max(0.0, parsedate_to_datetime(str(value)).timestamp() - time.time())
+            except Exception:  # noqa: BLE001
+                return None
+
+    def _rate_limit_wait_s(self, n_429: int, retry_after: float | None) -> float:
+        """Wait before the next attempt, after the n-th 429 of this call (n from 1)."""
+        if retry_after is not None:
+            return min(retry_after, self.RETRY_AFTER_MAX_S)
+        base = self.RATE_LIMIT_BASE_S * 2 ** (n_429 - 1)
+        return min(self.RATE_LIMIT_CAP_S, base * random.uniform(1.0, 1.0 + self.RATE_LIMIT_JITTER))
+
     def complete(self, system: str, user: str, *, temperature: float = 1.0,
                  reasoning_budget: int | str | None = None, seed: int | None = None) -> ModelResponse:
-        from openai import APITimeoutError
+        from openai import APITimeoutError, RateLimitError
         extra = self._extra_body(reasoning_budget)
         failed: list[dict] = []
-        for attempt in range(self.max_retries):
+        n_429 = n_other = 0
+        for attempt in range(self.max_retries + self.RATE_LIMIT_ATTEMPTS):
             t0 = time.time()
             try:
                 r = self.client.chat.completions.create(
@@ -125,9 +156,22 @@ class OpenRouterModel:
                 )
             except Exception as e:  # noqa: BLE001
                 body = getattr(e, "body", None)   # provider detail behind e.g. "429 - Provider returned error"
-                failed.append({"attempt": attempt, "kind": "timeout" if isinstance(e, APITimeoutError) else "error",
-                               "error": f"{type(e).__name__}: {str(e)[:500]}" + (f" | body: {str(body)[:1000]}" if body else ""),
-                               "elapsed_ms": (time.time() - t0) * 1000})
-                if attempt < self.max_retries - 1:
-                    time.sleep(2 ** attempt)
+                is_429 = isinstance(e, RateLimitError) or getattr(e, "status_code", None) == 429
+                rec = {"attempt": attempt,
+                       "kind": "rate_limit" if is_429 else "timeout" if isinstance(e, APITimeoutError) else "error",
+                       "error": f"{type(e).__name__}: {str(e)[:500]}" + (f" | body: {str(body)[:1000]}" if body else ""),
+                       "elapsed_ms": (time.time() - t0) * 1000}
+                failed.append(rec)
+                if is_429:
+                    n_429 += 1
+                    rec["retry_after_s"] = self._retry_after_s(e)
+                    if n_429 >= self.RATE_LIMIT_ATTEMPTS:
+                        break
+                    rec["backoff_s"] = self._rate_limit_wait_s(n_429, rec["retry_after_s"])
+                    time.sleep(rec["backoff_s"])
+                else:
+                    n_other += 1
+                    if n_other >= self.max_retries:
+                        break
+                    time.sleep(2 ** (n_other - 1))
         raise ModelCallFailed(self.model, failed)

@@ -4,6 +4,7 @@ from __future__ import annotations
 import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 from .log import RunLogger
@@ -34,6 +35,40 @@ def max_concurrent_calls() -> int:
     return _call_slots._initial_value
 
 
+# Optional per-model caps (model_name -> semaphore), applied in addition to the process-wide cap.
+_model_slots: dict[str, threading.BoundedSemaphore] = {}
+
+
+def set_model_call_caps(caps: dict[str, int] | None) -> dict[str, int]:
+    """Replace all per-model caps: {model_name: max calls in flight for that model}. {} or None removes them.
+    Call before any model call is in flight."""
+    global _model_slots
+    caps = {m: int(n) for m, n in (caps or {}).items()}
+    if any(n < 1 for n in caps.values()):
+        raise ValueError("a per-model cap must be at least 1")
+    _model_slots = {m: threading.BoundedSemaphore(n) for m, n in caps.items()}
+    return caps
+
+
+def model_call_caps() -> dict[str, int]:
+    return {m: sem._initial_value for m, sem in _model_slots.items()}
+
+
+@contextmanager
+def _slot(model_name: str):
+    """Hold the model's own slot (if it has a cap), then a process-wide slot. The model slot is taken
+    first, so calls waiting on a model cap do not use up process-wide slots."""
+    own, shared = _model_slots.get(model_name), _call_slots
+    if own is not None:
+        own.acquire()
+    try:
+        with shared:
+            yield
+    finally:
+        if own is not None:
+            own.release()
+
+
 @dataclass
 class AgentConfig:
     model: object                       # anything with .complete(system, user, ...)
@@ -46,18 +81,20 @@ class AgentConfig:
 
 
 def _log_failed_attempts(agent: AgentConfig, attempts: list[dict], seed, log: RunLogger, meta: dict):
-    """One JSONL line per timed-out / errored HTTP attempt, so hangs are visible in the logs."""
+    """One JSONL line per failed HTTP attempt (event = attempt_timeout | attempt_rate_limit | attempt_error),
+    so hangs and rate limits are visible in the logs."""
     for a in attempts:
         log.write(**meta, event=f"attempt_{a['kind']}", model=agent.model_name, condition=agent.condition,
                   reasoning_budget=agent.reasoning_budget, temperature=agent.temperature, seed=seed,
                   http_attempt=a["attempt"], error=a["error"], latency_ms=a["elapsed_ms"],
+                  backoff_s=a.get("backoff_s"), retry_after_s=a.get("retry_after_s"),
                   parsed=None, parse_failed=None)
 
 
 def _call_with_retry(agent: AgentConfig, system: str, user: str, parser, seed: int | None, log: RunLogger, meta: dict):
     last_err, resp, value = None, None, None
     for attempt in range(MAX_RETRIES + 1):
-        with _call_slots:
+        with _slot(agent.model_name):
             try:
                 resp: ModelResponse = agent.model.complete(system, user, temperature=agent.temperature,
                                                            reasoning_budget=agent.reasoning_budget, seed=seed)

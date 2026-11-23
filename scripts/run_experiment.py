@@ -2,6 +2,8 @@
 
     python scripts/run_experiment.py configs/exp1.yaml --dry-run      # FakeModel, counts + cost/time estimate
     python scripts/run_experiment.py configs/exp3.yaml --include-secondary
+    python scripts/run_experiment.py configs/exp3.yaml --dry-run --n-primary openai/gpt-oss-20b=50 \
+        --n-primary anthropic/claude-haiku-4.5=30 --max-concurrent 16 --simulate-latency 0.002
 
 One YAML per experiment lists models (with their baseline / moderate / severe reasoning levels) and cells.
 Each cell expands into units: one agent (sm, oneshot) or one group / sequence / run (live, replay, shock,
@@ -13,7 +15,7 @@ after another; within a block, units from all cells are interleaved in a random 
 rather than on cells. The block id is written on every call record and every result.
 
 Units in a block run concurrently (thread pool); model calls are capped process-wide by
-engine.game.MAX_CONCURRENT_CALLS. Every model call goes through engine.game and is logged to
+engine.game.MAX_CONCURRENT_CALLS and per model by the config's max_concurrent_calls. Every model call goes through engine.game and is logged to
 runs/main/<exp>/calls_<model>.jsonl. A unit's outcome is appended to runs/main/<exp>/results.jsonl only
 when the unit is complete, so an interrupted run resumes by skipping unit_ids already in results.jsonl.
 
@@ -40,8 +42,8 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from engine.game import (MAX_CONCURRENT_CALLS, AgentConfig, run_live_group, run_oneshot,  # noqa: E402
-                         run_replay, run_strategy_method)
+from engine import game  # noqa: E402
+from engine.game import AgentConfig, run_live_group, run_oneshot, run_replay, run_strategy_method  # noqa: E402
 from engine.log import RunLogger, read_jsonl  # noqa: E402
 from engine.sequences import shock_sequence, steady_sequence  # noqa: E402
 
@@ -92,6 +94,9 @@ def validate(cfg: dict):
         raise ValueError("every experiment runs in at least 3 blocks")
     if "order_seed" not in cfg:
         raise ValueError("config needs an order_seed for the within-block unit order")
+    for m, n in (cfg.get("max_concurrent_calls") or {}).items():
+        if m not in cfg["models"] or int(n) < 1:
+            raise ValueError(f"max_concurrent_calls: {m!r}: {n!r} (model must be listed under models, cap >= 1)")
     for c in cfg["cells"]:
         if c["type"] not in GROUP_TYPES | AGENT_TYPES:
             raise ValueError(f"cell {c['label']}: unknown type {c['type']}")
@@ -105,8 +110,11 @@ def _level(cfg, model, name):
     return (name in levels), levels.get(name)
 
 
-def expand(cfg: dict, include_secondary: bool = False) -> list[Unit]:
+def expand(cfg: dict, include_secondary: bool = False, n_primary: dict | None = None) -> list[Unit]:
+    """n_primary: {model: n} replaces n in that model's primary (non-secondary) cells. Planning only:
+    main() accepts it with --dry-run and nothing else."""
     units, blocks = [], int(cfg.get("blocks", 1))
+    n_primary = n_primary or {}
     for c in cfg["cells"]:
         if c.get("secondary") and not include_secondary:
             continue
@@ -114,9 +122,13 @@ def expand(cfg: dict, include_secondary: bool = False) -> list[Unit]:
             needed = [c[x] for x in ("level", "focal_level", "others_level") if x in c]
             if not all(_level(cfg, model, lv)[0] for lv in needed):
                 continue                    # e.g. Qwen has no "moderate" level
-            for k in range(int(c["n"])):
+            n = int(c["n"]) if c.get("secondary") or model not in n_primary else int(n_primary[model])
+            if n < blocks:
+                raise ValueError(f"cell {c['label']}, {model}: n={n} < blocks={blocks}")
+            cell = c if n == int(c["n"]) else {**c, "n": n}
+            for k in range(n):
                 units.append(Unit(unit_id=f"{model}|{c['label']}|{k}", model=model, label=c["label"], type=c["type"],
-                                  k=k, block=k % blocks, seed0=k * 10_000, cell=c))
+                                  k=k, block=k % blocks, seed0=k * 10_000, cell=cell))
     return units
 
 
@@ -182,8 +194,11 @@ def replay_sequences(source: str, n: int, dry_run: bool) -> list[tuple[str, list
 
 
 class Runner:
-    def __init__(self, cfg, out_dir: Path, model_factory, workers: int = 16, dry_run: bool = False):
+    def __init__(self, cfg, out_dir: Path, model_factory, workers: int = 16, dry_run: bool = False,
+                 use_model_caps: bool = True):
         self.cfg, self.out, self.factory, self.workers, self.dry_run = cfg, Path(out_dir), model_factory, workers, dry_run
+        # per-model caps on calls in flight come from the config; the process-wide cap applies on top
+        self.model_caps = game.set_model_call_caps(cfg.get("max_concurrent_calls") if use_model_caps else None)
         self.out.mkdir(parents=True, exist_ok=True)
         self.results_path = self.out / "results.jsonl"
         self.errors_path = self.out / "errors.jsonl"
@@ -278,6 +293,26 @@ class Runner:
                 "failed": failed, "wall_s": time.time() - t0}
 
 
+def _level_key(budget) -> str:
+    return "None" if budget is None else str(budget)
+
+
+def timed_fake_factory(scale: float):
+    """FakeModel that also sleeps for the pilot-measured mean latency of the call x scale, so a dry run
+    plays out the real schedule (blocks, unit workers, the four parallel calls of a round, the call cap)
+    in compressed time. Latencies are the fixed means in EST: no tail, no timeouts, no rate limits."""
+    from engine.models import FakeModel
+
+    def factory(model_name):
+        class Timed(FakeModel):
+            def complete(self, system, user, *, reasoning_budget=None, **kw):
+                kind = "sm" if '"conditional"' in user else "rg"
+                time.sleep(EST.get((model_name, _level_key(reasoning_budget), kind), (0, 0.0))[1] * scale)
+                return super().complete(system, user, reasoning_budget=reasoning_budget, **kw)
+        return Timed(base=10, match_others=True)
+    return factory
+
+
 def estimate(out_dir: Path) -> list[dict]:
     """Calls per model/level/kind from a (dry-run) call log, priced with pilot token + latency figures."""
     import pandas as pd
@@ -306,17 +341,32 @@ def main():
     ap.add_argument("--include-secondary", action="store_true")
     ap.add_argument("--workers", type=int, default=16, help="concurrent units (model calls are capped separately)")
     ap.add_argument("--out", default=None)
+    ap.add_argument("--max-concurrent", type=int, default=None,
+                    help=f"model calls in flight, this process only (engine default {game.MAX_CONCURRENT_CALLS})")
+    ap.add_argument("--n-primary", action="append", default=[], metavar="MODEL=N",
+                    help="dry run only: units per primary cell for one model (repeatable)")
+    ap.add_argument("--simulate-latency", type=float, default=None, metavar="SCALE",
+                    help="dry run only: sleep pilot latency x SCALE per call and report the simulated wall time")
+    ap.add_argument("--ignore-model-caps", action="store_true",
+                    help="dry run only: drop the config's per-model caps (max_concurrent_calls)")
     a = ap.parse_args()
+    if (a.n_primary or a.simulate_latency or a.ignore_model_caps) and not a.dry_run:
+        ap.error("--n-primary, --simulate-latency and --ignore-model-caps are planning options; use them with --dry-run")
     cfg = load_config(a.config)
     exp = cfg["experiment"]
-    units = expand(cfg, a.include_secondary)
+    n_primary = {m: int(n) for m, n in (x.rsplit("=", 1) for x in a.n_primary)}
+    if set(n_primary) - set(cfg["models"]):
+        ap.error(f"--n-primary: unknown model {sorted(set(n_primary) - set(cfg['models']))}")
+    units = expand(cfg, a.include_secondary, n_primary)
+    cap = game.set_max_concurrent_calls(a.max_concurrent) if a.max_concurrent else game.max_concurrent_calls()
 
     if a.dry_run:
         from engine.models import FakeModel
         out = Path(a.out or ROOT / "runs/main/_dryrun" / exp)
         if out.exists():
             shutil.rmtree(out)              # dry-run output only
-        factory = lambda m: FakeModel(base=10, match_others=True)  # noqa: E731
+        factory = (timed_fake_factory(a.simulate_latency) if a.simulate_latency
+                   else lambda m: FakeModel(base=10, match_others=True))  # noqa: E731
     else:
         from dotenv import load_dotenv
         from engine.models import OpenRouterModel
@@ -328,7 +378,9 @@ def main():
           f"{' (incl. secondary)' if a.include_secondary else ''}")
     for (m, lab), n in sorted(cell_counts(units).items()):
         print(f"  {m:28s} {lab:24s} {n}")
-    summary = Runner(cfg, out, factory, a.workers, a.dry_run).run(units)
+    runner = Runner(cfg, out, factory, a.workers, a.dry_run, use_model_caps=not a.ignore_model_caps)
+    print(f"call caps: process-wide {cap}; per model {runner.model_caps or 'none'}")
+    summary = runner.run(units)
     print("run:", summary)
 
     if a.dry_run:
@@ -337,9 +389,15 @@ def main():
         print(est.assign(usd=est.usd.round(2), hours_sequential=(est.call_seconds / 3600).round(1))
               .drop(columns="call_seconds").to_string(index=False))
         tot_calls, tot_usd, tot_s = int(est.calls.sum()), est.usd.sum(), est.call_seconds.sum()
+        by_model = est.groupby("model").agg(calls=("calls", "sum"), usd=("usd", "sum"), call_seconds=("call_seconds", "sum"))
+        for m, r in by_model.iterrows():
+            print(f"  {m}: calls={int(r.calls)}  est_usd={r.usd:.2f}  sequential={r.call_seconds / 3600:.1f} h")
         print(f"TOTAL {exp}: calls={tot_calls}  est_usd={tot_usd:.2f}  "
-              f"sequential={tot_s / 3600:.1f} h  with {MAX_CONCURRENT_CALLS} concurrent calls ≈ {tot_s / 3600 / MAX_CONCURRENT_CALLS:.1f} h "
+              f"sequential={tot_s / 3600:.1f} h  with {cap} concurrent calls ≈ {tot_s / 3600 / cap:.1f} h "
               f"(lower bound; live rounds are sequential within a group)")
+        if a.simulate_latency:
+            print(f"SIMULATED wall time, {cap} concurrent calls (per model: {runner.model_caps or 'no caps'}), {a.workers} unit workers: "
+                  f"{summary['wall_s'] / a.simulate_latency / 3600:.1f} h (mean latencies; no tails, timeouts or 429s)")
 
 
 if __name__ == "__main__":

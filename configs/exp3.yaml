@@ -11,6 +11,11 @@ models:
   anthropic/claude-haiku-4.5: {baseline: 8000, moderate: 1024, severe: 0}
   openai/gpt-oss-20b:         {baseline: high, moderate: medium, severe: low}
 
+# Model calls in flight, per model. The process-wide cap (engine.game.MAX_CONCURRENT_CALLS = 8) applies on top.
+max_concurrent_calls:
+  openai/gpt-oss-20b: 4            # DeepInfra returned 429 "rate-limited upstream" on 24 Nov
+  anthropic/claude-haiku-4.5: 8
+
 cells:
   # --- primary (severe) ---
   - {label: A_replay_unpressured, type: replay, focal_level: baseline, n: 50}

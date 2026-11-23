@@ -167,3 +167,40 @@ def test_block_id_on_every_record_and_blocks_run_in_order(tmp_path, monkeypatch)
     res = [json.loads(x) for x in (tmp_path / "results.jsonl").read_text().splitlines()]
     order = [r["block"] for r in res]
     assert order == sorted(order)           # every block-0 unit finished before block 1 started
+
+
+def test_n_primary_changes_primary_cells_of_one_model_only():
+    units = rx.expand(CFG, include_secondary=True, n_primary={"fake/a": 9})
+    counts = rx.cell_counts(units)
+    assert counts[("fake/a", "sm_c")] == 9 and counts[("fake/a", "rep")] == 9 and counts[("fake/a", "live_E")] == 9
+    assert counts[("fake/b", "sm_c")] == 6 and counts[("fake/b", "rep")] == 3      # other model: config n
+    assert counts[("fake/a", "sec")] == 3                                           # secondary cells: config n
+    assert CFG["cells"][0]["n"] == 6                                                # the config is not modified
+    assert {u.block for u in units if u.model == "fake/a" and u.label == "rep"} == {0, 1, 2}
+    with pytest.raises(ValueError):
+        rx.expand(CFG, n_primary={"fake/a": 2})                                     # fewer units than blocks
+
+
+def test_timed_fake_runs_the_same_calls(tmp_path, monkeypatch):
+    monkeypatch.setattr(rx, "is_frozen", lambda: False)
+    monkeypatch.setitem(rx.EST, ("fake/a", "8000", "rg"), (100, 5.0))
+    s = rx.Runner(CFG, tmp_path, rx.timed_fake_factory(0.0001), workers=8, dry_run=True).run(rx.expand(CFG))
+    assert s["ran"] == sum(EXPECTED.values()) and s["failed"] == 0
+    n = sum(len(f.read_text().splitlines()) for f in tmp_path.glob("calls_*.jsonl"))
+    assert n == CALLS
+
+
+def test_per_model_caps_come_from_the_config(tmp_path):
+    from engine import game
+    for name in ("exp1", "exp2", "exp3"):
+        cfg = rx.load_config(ROOT / f"configs/{name}.yaml")
+        assert cfg["max_concurrent_calls"] == {"openai/gpt-oss-20b": 4, "anthropic/claude-haiku-4.5": 8}
+    try:
+        r = rx.Runner(cfg, tmp_path / "a", lambda m: FakeModel(), dry_run=True)
+        assert r.model_caps == game.model_call_caps() == {"openai/gpt-oss-20b": 4, "anthropic/claude-haiku-4.5": 8}
+        assert rx.Runner(cfg, tmp_path / "b", lambda m: FakeModel(), dry_run=True, use_model_caps=False).model_caps == {}
+        with pytest.raises(ValueError):
+            rx.validate({**CFG, "max_concurrent_calls": {"not/listed": 4}})
+    finally:
+        game.set_model_call_caps(None)
+

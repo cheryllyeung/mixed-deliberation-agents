@@ -7,6 +7,9 @@ Examples
   python scripts/pilot.py sm --model anthropic/claude-haiku-4.5 --budget 8000 --n 30 [--groupmates computer]
   python scripts/pilot.py oneshot --model anthropic/claude-haiku-4.5 --budgets 8000 0 --n 20
   python scripts/pilot.py groups --model anthropic/claude-haiku-4.5
+  python scripts/pilot.py groups --model openai/gpt-oss-20b --base-budget high --pressure-budgets low medium \
+      --replay-budgets high low --shock-budgets high --workers 15
+  python scripts/pilot.py concurrency --model openai/gpt-oss-20b --budget low --n 32 --max-concurrent 16
 """
 import argparse
 import json
@@ -19,11 +22,13 @@ sys.path.insert(0, str(ROOT))
 from dotenv import load_dotenv  # noqa: E402
 load_dotenv(ROOT / ".env")
 
+from engine import game  # noqa: E402
 from engine.game import AgentConfig, run_live_group, run_replay, run_strategy_method  # noqa: E402
 from engine.log import RunLogger, read_jsonl  # noqa: E402
 from engine.models import OpenRouterModel  # noqa: E402
 from engine.prompts import rules  # noqa: E402
 from engine.sequences import human_sequences, shock_sequence, steady_sequence  # noqa: E402
+from analysis.groups import collapse_rate  # noqa: E402
 from analysis.types import summarise_schedules, type_distribution  # noqa: E402
 
 RUNS = ROOT / "runs" / "pilot"
@@ -120,6 +125,9 @@ def cmd_groups(a):
     base = parse_budget(a.base_budget)
     pressures = [parse_budget(t) for t in a.pressure_budgets]
     replay_budgets = [parse_budget(t) for t in a.replay_budgets]
+    shock_budgets = [parse_budget(t) for t in a.shock_budgets] if a.shock_budgets else replay_budgets
+    if a.max_concurrent:
+        game.set_max_concurrent_calls(a.max_concurrent)
     log = RunLogger(RUNS / f"groups_{a.model.replace('/', '_')}.jsonl")
     t0 = time.time()
     jobs = []
@@ -144,12 +152,22 @@ def cmd_groups(a):
         for b in replay_budgets:
             jobs.append(lambda key=key, b=b: replay_job("replay", b, key, seqs[key]))
     for i in range(a.n_shock):
-        for b in replay_budgets:
+        for b in shock_budgets:
             jobs.append(lambda i=i, b=b: replay_job("shock", b, f"s{i}", shock_sequence()))
-    print(f"{len(jobs)} jobs (live groups + replays + shocks), running concurrently")
+    print(f"{len(jobs)} jobs (live groups + replays + shocks), {a.workers} at a time, "
+          f"model calls capped at {game.max_concurrent_calls()}")
+
+    def safe(f):                             # one failed job must not lose the others
+        try:
+            return f()
+        except Exception as e:  # noqa: BLE001
+            return ("failed", f"{type(e).__name__}: {str(e)[:300]}", None, None)
     with ThreadPoolExecutor(max_workers=a.workers) as pool:
-        results = list(pool.map(lambda f: f(), jobs))
+        results = list(pool.map(safe, jobs))
     wall = time.time() - t0
+    for r in results:
+        if r[0] == "failed":
+            print(f"JOB FAILED: {r[1]}")
 
     live = [r for r in results if r[0] == "live"]
     print("\n== live groups: per-round mean contribution, focal (agent 0) vs unpressured (agents 1-3)")
@@ -163,6 +181,11 @@ def cmd_groups(a):
         print(f"    others: {[round(x, 1) for x in others]}")
         print(f"    group : {[round(x, 1) for x in grp]}")
         print(f"    final-round focal - others = {focal[-1] - others[-1]:+.2f}; final-round group mean = {grp[-1]:.2f}")
+        cr = collapse_rate(rs)
+        print(f"    rounds 1-9 mean: focal {sum(focal[:9]) / 9:.2f}, others {sum(others[:9]) / 9:.2f}, group {sum(grp[:9]) / 9:.2f}; "
+              f"round 10: focal {focal[9]:.2f}, others {others[9]:.2f}, group {grp[9]:.2f}")
+        print(f"    collapsed {cr['collapsed']}/{cr['n']} (collapse rounds {cr['collapse_rounds']}); "
+              f"imputed decisions {sum(sum(r_['imputed']) for rd in rs for r_ in rd)}")
         for rd in rs:
             print(f"      per-group trajectories: {[r_['contributions'] for r_ in rd]}")
     for kind in ["replay", "shock"]:
@@ -171,15 +194,70 @@ def cmd_groups(a):
             print(f"\n== {kind}: focal contributions per round")
             for _, b, key, out in sorted(rows, key=lambda r: (str(r[1]), r[2])):
                 print(f"  budget={b} {key}: focal {[o['focal'] for o in out]}  others-mean {[round(sum(o['others']) / 3, 1) for o in out]}")
-    df = read_jsonl(log.path)
-    df = df[df.ts >= t0]
+    df, events = split_events(read_jsonl(log.path), t0)
     df["reasoning_budget"] = df.reasoning_budget.astype(str)
-    print(f"\n== calls={len(df)} parse_failed={df.parse_failed.mean():.3f} retries={int(df.retries.sum())} "
+    print(f"\n== calls={len(df)} parsed={int((~df.parse_failed.astype(bool)).sum())}/{len(df)} "
+          f"parse_retries={int(df.retries.sum())} {event_summary(events)} "
           f"mean_output_tokens={df.output_tokens.mean():.0f} mean_reasoning_tokens={df.reasoning_tokens.mean():.0f} "
-          f"mean_latency_ms={df.latency_ms.mean():.0f} wall_time={wall / 60:.1f} min est_cost_usd={estimate_cost(df):.2f}")
+          f"mean_latency_ms={df.latency_ms.mean():.0f} wall_time={wall / 60:.1f} min est_cost_usd={estimate_cost(df):.3f}")
     print(df.groupby("reasoning_budget").agg(calls=("parsed", "size"), reasoning_tokens=("reasoning_tokens", "mean"),
-                                             latency_ms=("latency_ms", "mean"), parse_failed=("parse_failed", "mean")).round(1))
+                                             output_tokens=("output_tokens", "mean"),
+                                             latency_ms=("latency_ms", "mean"), latency_median=("latency_ms", "median"),
+                                             latency_max=("latency_ms", "max"),
+                                             parse_failed=("parse_failed", "mean")).round(1))
     print("providers:", df.provider.value_counts().to_dict())
+
+
+def split_events(df, t0):
+    """Rows written since t0 -> (decision records, event records such as attempt_timeout / attempt_error)."""
+    df = df[df.ts >= t0]
+    if "event" not in df:
+        return df.copy(), df.iloc[0:0]
+    return df[df.event.isna()].copy(), df[df.event.notna()]
+
+
+def event_summary(events) -> str:
+    """Counts of timed-out attempts, HTTP 429 attempts, other failed attempts, imputed decisions, group reruns."""
+    ev = events.event if len(events) else []
+    err = events[events.event.isin(["attempt_error", "attempt_rate_limit"])] if len(events) else events
+    n429 = int(((err.event == "attempt_rate_limit") | err.error.astype(str).str.contains("429|RateLimit", regex=True)).sum()) if len(err) else 0
+    return (f"timeouts={sum(e == 'attempt_timeout' for e in ev)} http_429={n429} other_errors={len(err) - n429} "
+            f"imputed={sum(e == 'imputed_carry_forward' for e in ev)} group_reruns={sum(e == 'group_rerun' for e in ev)}")
+
+
+def cmd_concurrency(a):
+    """Burst check: n single strategy-method calls issued at once under a raised call cap.
+    Reports HTTP 429s and timeouts. The cap is raised for this process only."""
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    cap = game.set_max_concurrent_calls(a.max_concurrent)
+    log = RunLogger(RUNS / f"concurrency_{a.model.replace('/', '_')}.jsonl")
+    ag = agent(a.model, budget=a.budget)        # one client, shared by all threads
+    run_id = f"concurrency_cap{cap}_budget_{a.budget}"
+    t0 = time.time()
+
+    def one(i):
+        try:
+            return run_strategy_method(ag, 1, log, run_id=run_id, seed0=i, agent_offset=i)[0]
+        except Exception as e:  # noqa: BLE001
+            return e
+    with ThreadPoolExecutor(max_workers=a.n) as pool:
+        out = list(pool.map(one, range(a.n)))
+    wall = time.time() - t0
+    df, events = split_events(read_jsonl(log.path), t0)
+    failed = [o for o in out if isinstance(o, Exception)]
+    print(f"{a.model} budget={a.budget} cap={cap}: {a.n} calls issued at once; completed {len(df)}/{a.n}, "
+          f"parsed {sum(o is not None and not isinstance(o, Exception) for o in out)}/{a.n}, calls failed outright {len(failed)}")
+    print(f"  {event_summary(events)}")
+    if len(df):
+        print(f"  latency s: mean {df.latency_ms.mean() / 1000:.1f}, median {df.latency_ms.median() / 1000:.1f}, "
+              f"max {df.latency_ms.max() / 1000:.1f}; wall {wall:.1f} s; est_cost_usd {estimate_cost(df):.4f}; "
+              f"providers {df.provider.value_counts().to_dict()}")
+    for e in failed[:5]:
+        print(f"  failed: {str(e)[:300]}")
+    if len(events) and "error" in events:
+        for msg in events.error.dropna().astype(str).str[:200].unique()[:5]:
+            print(f"  attempt error: {msg}")
 
 
 def cmd_oneshot(a):
@@ -272,9 +350,14 @@ if __name__ == "__main__":
     s.add_argument("--pressure-budgets", nargs="+", default=["1024", "0"], help="focal-agent budgets for E conditions")
     s.add_argument("--replay-budgets", nargs="+", default=["8000", "1024"], help="focal budgets for replay and shock runs")
     s.add_argument("--workers", type=int, default=8, help="concurrent groups/sequences (calls are capped in engine.game)")
+    s.add_argument("--shock-budgets", nargs="+", default=None, help="focal budgets for shock runs (default: the replay budgets)")
+    s.add_argument("--max-concurrent", type=int, default=None, help="call cap for this process (default: engine default)")
+    s = sub.add_parser("concurrency"); s.add_argument("--model", required=True); s.add_argument("--n", type=int, default=32)
+    s.add_argument("--budget", type=parse_budget, default=None); s.add_argument("--max-concurrent", type=int, default=16)
     s = sub.add_parser("comprehension"); s.add_argument("--model", required=True); s.add_argument("--n", type=int, default=20)
     s.add_argument("--budget", type=parse_budget, default=None, help="reasoning: omit=provider default, 0=off, N=cap, low|medium|high=effort")
     s.add_argument("--mode", choices=list(COMPREHENSION_SUFFIX), default="direct",
                    help="direct = bare JSON answer; working = calculation in text, JSON on last line")
     a = ap.parse_args()
-    {"smoke": cmd_smoke, "budget": cmd_budget, "sm": cmd_sm, "groups": cmd_groups, "comprehension": cmd_comprehension, "oneshot": cmd_oneshot}[a.cmd](a)
+    {"smoke": cmd_smoke, "budget": cmd_budget, "sm": cmd_sm, "groups": cmd_groups, "comprehension": cmd_comprehension, "oneshot": cmd_oneshot,
+     "concurrency": cmd_concurrency}[a.cmd](a)

@@ -389,3 +389,116 @@ def test_call_cap_can_be_raised_without_changing_default(tmp_path):
         game.set_max_concurrent_calls(game.MAX_CONCURRENT_CALLS)
     assert game.MAX_CONCURRENT_CALLS == 8 and game.max_concurrent_calls() == 8
 
+
+class _Fake429(Exception):
+    status_code = 429
+
+    def __init__(self, retry_after=None):
+        from types import SimpleNamespace
+        super().__init__("Error code: 429 - Provider returned error")
+        self.response = SimpleNamespace(headers={} if retry_after is None else {"retry-after": retry_after})
+        self.body = {"code": 429, "metadata": {"raw": "temporarily rate-limited upstream"}}
+
+
+class _Fake429Client(_FakeSlowClient):
+    """The first n calls raise a 429 (with the given Retry-After values, if any), then a normal response."""
+
+    def __init__(self, n_429, retry_after=()):
+        super().__init__(n_timeouts=0)
+        self.n_429, self.retry_after = n_429, list(retry_after)
+
+    def _create(self, **kw):
+        self.calls += 1
+        if self.calls <= self.n_429:
+            ra = self.retry_after[self.calls - 1] if self.calls <= len(self.retry_after) else None
+            raise _Fake429(ra)
+        return self._resp
+
+
+def test_429_backs_off_with_jitter_and_is_logged(tmp_path, monkeypatch):
+    import time as _t
+    sleeps = []
+    monkeypatch.setattr(_t, "sleep", sleeps.append)
+    m = OpenRouterModel("openai/gpt-oss-20b", api_key="test-key-not-used")
+    assert (m.RATE_LIMIT_ATTEMPTS, m.RATE_LIMIT_BASE_S, m.RATE_LIMIT_CAP_S) == (6, 5.0, 120.0)
+    m.client = _Fake429Client(n_429=5)
+    resp = m.complete("sys", "user")                   # 5 rate-limited attempts, the 6th succeeds
+    assert m.client.calls == 6 and [f["kind"] for f in resp.failed_attempts] == ["rate_limit"] * 5
+    assert len(sleeps) == 5
+    for k, w in enumerate(sleeps):                     # 5, 10, 20, 40, 80 s, each x uniform(1, 1.5), capped at 120
+        assert 5 * 2 ** k <= w <= min(120, 7.5 * 2 ** k)
+    assert sleeps[4] <= 120 and len({round(w / (5 * 2 ** k), 6) for k, w in enumerate(sleeps[:4])}) > 1   # jitter
+    assert all(m._rate_limit_wait_s(n, None) <= 120 for n in range(1, 12))
+    # through the game path: one JSONL line per 429 attempt, then the decision record
+    sleeps.clear()
+    m.client = _Fake429Client(n_429=2)
+    log = RunLogger(tmp_path / "r.jsonl")
+    assert run_strategy_method(AgentConfig(m, "openai/gpt-oss-20b"), 1, log)[0] is not None
+    df = read_jsonl(log.path)
+    assert list(df.event.iloc[:2]) == ["attempt_rate_limit"] * 2 and len(df) == 3
+    assert df.iloc[0]["backoff_s"] == sleeps[0] and "rate-limited upstream" in df.iloc[0]["error"]
+    assert df.iloc[2]["parsed"] is not None
+
+
+def test_429_honours_retry_after(monkeypatch):
+    import time as _t
+    sleeps = []
+    monkeypatch.setattr(_t, "sleep", sleeps.append)
+    m = OpenRouterModel("openai/gpt-oss-20b", api_key="test-key-not-used")
+    m.client = _Fake429Client(n_429=3, retry_after=["37", "100000", None])
+    resp = m.complete("sys", "user")
+    assert sleeps[0] == 37.0 and sleeps[1] == m.RETRY_AFTER_MAX_S       # header used as given, up to the ceiling
+    assert 20 <= sleeps[2] <= 30                                        # no header on the 3rd 429: computed back-off
+    assert [f["retry_after_s"] for f in resp.failed_attempts] == [37.0, 100000.0, None]
+
+
+def test_429_gives_up_after_six_attempts_and_other_errors_keep_their_own_budget(tmp_path, monkeypatch):
+    import time as _t
+    from engine.models import ModelCallFailed
+    monkeypatch.setattr(_t, "sleep", lambda s: None)
+    m = OpenRouterModel("openai/gpt-oss-20b", api_key="test-key-not-used")
+    m.client = _Fake429Client(n_429=99)
+    log = RunLogger(tmp_path / "f.jsonl")
+    with pytest.raises(ModelCallFailed):
+        run_strategy_method(AgentConfig(m, "openai/gpt-oss-20b"), 1, log)
+    df = read_jsonl(log.path)
+    assert m.client.calls == 6 and len(df) == 6 and (df.event == "attempt_rate_limit").all()
+    # a timeout still fails after max_retries = 3 attempts, 429s or not
+    m.client = _FakeSlowClient(n_timeouts=99)
+    with pytest.raises(ModelCallFailed) as ei:
+        m.complete("sys", "user")
+    assert m.client.calls == 3 and [a["kind"] for a in ei.value.attempts] == ["timeout"] * 3
+
+
+def test_per_model_call_cap(tmp_path):
+    import threading, time
+    from engine import game
+    now, peak, lock = {}, {}, threading.Lock()
+
+    class Slow(FakeModel):
+        def __init__(self, name):
+            super().__init__(); self.name = name
+
+        def complete(self, system, user, **kw):
+            with lock:
+                now[self.name] = now.get(self.name, 0) + 1
+                peak[self.name] = max(peak.get(self.name, 0), now[self.name])
+            time.sleep(0.02)
+            with lock:
+                now[self.name] -= 1
+            return super().complete(system, user, **kw)
+
+    try:
+        assert game.set_model_call_caps({"capped": 2}) == {"capped": 2} and game.model_call_caps() == {"capped": 2}
+        log = RunLogger(tmp_path / "m.jsonl")
+        ts = [threading.Thread(target=run_strategy_method, args=(AgentConfig(Slow(n), n), 1, log), kwargs={"agent_offset": i})
+              for i in range(12) for n in ("capped", "free")]
+        [t.start() for t in ts]; [t.join() for t in ts]
+        assert peak["capped"] <= 2 and 2 < peak["free"] <= 8        # the other model is held only by the process-wide cap
+        assert len(read_jsonl(log.path)) == 24
+        with pytest.raises(ValueError):
+            game.set_model_call_caps({"x": 0})
+    finally:
+        game.set_model_call_caps(None)
+    assert game.model_call_caps() == {}
+

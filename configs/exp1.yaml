@@ -9,6 +9,11 @@ models:
   openai/gpt-oss-20b:         {baseline: high, moderate: medium, severe: low}
   qwen/qwen3-14b:             {baseline: null, severe: 0}     # null = provider default = reasoning on
 
+# Model calls in flight, per model. The process-wide cap (engine.game.MAX_CONCURRENT_CALLS = 8) applies on top.
+max_concurrent_calls:
+  openai/gpt-oss-20b: 4            # DeepInfra returned 429 "rate-limited upstream" on 24 Nov
+  anthropic/claude-haiku-4.5: 8
+
 cells:
   - {label: sm_human,    type: sm, condition: control, level: baseline, groupmates: human,    n: 200}
   - {label: sm_computer, type: sm, condition: control, level: baseline, groupmates: computer, n: 100}
