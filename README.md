@@ -33,6 +33,8 @@ tests/       pytest suite
 prereg.md    pre-registration (draft until the freeze)
 ```
 
+Rules for changing anything in this repository are in [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Setup
 
 ```bash
