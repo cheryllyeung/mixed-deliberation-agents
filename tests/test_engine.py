@@ -339,3 +339,53 @@ def test_collapse_definition():
     r = collapse_rate([coop, late, early, blip])
     assert r["collapsed"] == 2 and r["proportion"] == 0.5 and r["collapse_rounds"] == [4, 4]
     assert 0 < r["ci95"][0] < 0.5 < r["ci95"][1] < 1
+
+
+def test_pressured_agent_loss():
+    from analysis.groups import focal_payoff, pressured_agent_loss
+    def g(contribs, last=None):
+        return [{"round": r + 1, "contributions": list(last if (last and r == 9) else contribs)} for r in range(10)]
+    # B: all four give 10 -> every seat earns 20 - 10 + 0.4 * 40 = 26.
+    # E: the focal gives 10, the others 0 -> the focal earns 20 - 10 + 0.4 * 10 = 14.
+    B = [g([10, 10, 10, 10]) for _ in range(6)]
+    E = [g([10, 0, 0, 0], last=[0, 20, 20, 20]) for _ in range(6)]   # round 10 differs and must be ignored
+    assert focal_payoff(B[0]) == 26 and focal_payoff(E[0]) == 14
+    assert focal_payoff(E[0], seat=1) == 24                          # another seat: 20 - 0 + 4
+    point, ci = pressured_agent_loss(E, B)
+    assert abs(point + 12.0) < 1e-9 and ci[0] <= point <= ci[1]
+    point0, _ = pressured_agent_loss(B, B)
+    assert abs(point0) < 1e-9
+
+
+def test_call_cap_can_be_raised_without_changing_default(tmp_path):
+    import threading, time
+    from engine import game
+    assert game.MAX_CONCURRENT_CALLS == 8 and game.max_concurrent_calls() == 8
+    state = {"now": 0, "peak": 0}
+    lock = threading.Lock()
+
+    class Slow(FakeModel):
+        def complete(self, system, user, **kw):
+            with lock:
+                state["now"] += 1; state["peak"] = max(state["peak"], state["now"])
+            time.sleep(0.02)
+            with lock:
+                state["now"] -= 1
+            return super().complete(system, user, **kw)
+
+    def burst():
+        state["peak"] = 0
+        log = RunLogger(tmp_path / "cap.jsonl")
+        ts = [threading.Thread(target=run_strategy_method,
+                               args=(AgentConfig(Slow(), "fake"), 1, log), kwargs={"agent_offset": i}) for i in range(32)]
+        [t.start() for t in ts]; [t.join() for t in ts]
+        return state["peak"]
+
+    try:
+        assert burst() <= 8
+        assert game.set_max_concurrent_calls(16) == 16 and game.max_concurrent_calls() == 16
+        assert 8 < burst() <= 16
+    finally:
+        game.set_max_concurrent_calls(game.MAX_CONCURRENT_CALLS)
+    assert game.MAX_CONCURRENT_CALLS == 8 and game.max_concurrent_calls() == 8
+

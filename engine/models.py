@@ -124,8 +124,10 @@ class OpenRouterModel:
                     failed_attempts=failed,
                 )
             except Exception as e:  # noqa: BLE001
+                body = getattr(e, "body", None)   # provider detail behind e.g. "429 - Provider returned error"
                 failed.append({"attempt": attempt, "kind": "timeout" if isinstance(e, APITimeoutError) else "error",
-                               "error": f"{type(e).__name__}: {str(e)[:500]}", "elapsed_ms": (time.time() - t0) * 1000})
+                               "error": f"{type(e).__name__}: {str(e)[:500]}" + (f" | body: {str(body)[:1000]}" if body else ""),
+                               "elapsed_ms": (time.time() - t0) * 1000})
                 if attempt < self.max_retries - 1:
                     time.sleep(2 ** attempt)
         raise ModelCallFailed(self.model, failed)

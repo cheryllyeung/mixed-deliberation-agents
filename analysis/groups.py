@@ -4,6 +4,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from engine.payoff import payoffs
+
 
 def group_trajectory(rounds: list[dict]) -> np.ndarray:
     """Mean contribution per round for one live group (from run_live_group output)."""
@@ -29,6 +31,22 @@ def spillover(groups_E: list[list[dict]], groups_B: list[list[dict]], focal_inde
     e = np.array([np.mean([np.mean([c for j, c in enumerate(r["contributions"]) if j != focal_index])
                            for r in g]) for g in groups_E])
     b = np.array([np.mean([np.mean(r["contributions"]) for r in g]) for g in groups_B])
+    return bootstrap_mean_diff(e, b)
+
+
+def focal_payoff(rounds: list[dict], seat: int = 0, last_round: int = 9) -> float:
+    """Mean per-round payoff of one seat over rounds 1..last_round, recomputed from the contributions
+    (so it also works on groups rebuilt from the call logs, which carry no payoffs)."""
+    return float(np.mean([payoffs(r["contributions"])[seat] for r in rounds[:last_round]]))
+
+
+def pressured_agent_loss(groups_E: list[list[dict]], groups_B: list[list[dict]], focal_index: int = 0,
+                         last_round: int = 9):
+    """Focal (pressured) agent's mean per-round payoff over rounds 1-9 in E minus the payoff of the
+    same seat in B. Negative = the pressured agent earns less than it would unpressured.
+    Unit = group. Returns (point, CI)."""
+    e = np.array([focal_payoff(g, focal_index, last_round) for g in groups_E])
+    b = np.array([focal_payoff(g, focal_index, last_round) for g in groups_B])
     return bootstrap_mean_diff(e, b)
 
 

@@ -20,6 +20,20 @@ MAX_CONCURRENT_CALLS = 8
 _call_slots = threading.BoundedSemaphore(MAX_CONCURRENT_CALLS)
 
 
+def set_max_concurrent_calls(n: int) -> int:
+    """Replace the process-wide cap for this process only (the default above is unchanged).
+    Call before any model call is in flight. Returns the new cap."""
+    global _call_slots
+    if int(n) < 1:
+        raise ValueError("cap must be at least 1")
+    _call_slots = threading.BoundedSemaphore(int(n))
+    return int(n)
+
+
+def max_concurrent_calls() -> int:
+    return _call_slots._initial_value
+
+
 @dataclass
 class AgentConfig:
     model: object                       # anything with .complete(system, user, ...)
