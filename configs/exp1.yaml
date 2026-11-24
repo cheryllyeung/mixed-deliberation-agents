@@ -6,24 +6,25 @@ order_seed: 20261128   # within-block random order of units
 
 models:
   anthropic/claude-haiku-4.5: {baseline: 8000, moderate: 1024, severe: 0}
-  openai/gpt-oss-20b:         {baseline: high, moderate: medium, severe: low}
+  openai/gpt-oss-20b:         {baseline: high, moderate: medium}   # Darkbloom fp8 (engine pin); no severe level
   qwen/qwen3-14b:             {baseline: null, severe: 0}     # null = provider default = reasoning on
 
 # Model calls in flight: per model, and for the whole process (the sum of the per-model caps).
 max_concurrent_calls:
   anthropic/claude-haiku-4.5: 16   # 32 calls at once at a cap of 16: no 429, no timeout (24 Nov)
-  openai/gpt-oss-20b: 4            # DeepInfra returned 429 "rate-limited upstream" on 24 Nov
-  qwen/qwen3-14b: 4                # same provider as gpt-oss
+  openai/gpt-oss-20b: 4            # Darkbloom: 200/200 at 4 calls in flight (gate, 24 Nov)
+  qwen/qwen3-14b: 4                # DeepInfra: 240/240 at 4 calls in flight (gate, 24 Nov)
 max_concurrent_total: 24
 
 # Variants: applied with --variant <name>. Nothing below is used unless the flag is given.
 variants:
-  # prereg 3.2, gpt-oss rule (b): used only if DeepInfra bf16 fails the availability gate.
-  gpt_oss_fallback:
+  # NOT USED. Kept for the record only: the design that was abandoned on 24 Nov because DeepInfra bf16
+  # failed the availability gate (prereg 3.2, 5.1). The main runs are started without --variant.
+  gpt_oss_deepinfra_bf16:
     providers:
-      openai/gpt-oss-20b: [Darkbloom]          # fp8; this provider only, fallbacks off
+      openai/gpt-oss-20b: [DeepInfra]          # bf16; this provider only, fallbacks off
     models:
-      openai/gpt-oss-20b: {baseline: high, moderate: medium}   # no severe level: effort low is not confirmatory here
+      openai/gpt-oss-20b: {baseline: high, moderate: medium, severe: low}
 
 cells:
   - {label: sm_human,    type: sm, condition: control, level: baseline, groupmates: human,    n: 200}

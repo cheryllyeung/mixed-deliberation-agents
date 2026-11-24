@@ -258,42 +258,57 @@ def test_availability_check_counts_completed_calls(tmp_path, monkeypatch):
     assert res["off_provider"] == 9 and res["completed"] == 0 and res["passed"] is False   # FakeModel reports "fake"
 
 
-def test_gpt_oss_fallback_variant_is_one_flag(tmp_path):
+def test_gpt_oss_runs_on_darkbloom_with_two_levels_and_no_flag(tmp_path, monkeypatch):
+    """prereg 3.2: with no flag, no config can send a gpt-oss call to DeepInfra."""
     from engine.models import OpenRouterModel
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key-not-used")
     G = "openai/gpt-oss-20b"
-    base = rx.load_config(ROOT / "configs/exp2.yaml")
-    fb = rx.apply_variant(base, "gpt_oss_fallback")
-    # the primary design is untouched; the variant swaps provider and levels for gpt-oss only
-    assert base["models"][G] == {"baseline": "high", "moderate": "medium", "severe": "low"} and "providers" not in base
-    assert fb["models"][G] == {"baseline": "high", "moderate": "medium"} and fb["providers"] == {G: ["Darkbloom"]}
-    assert fb["variant"] == "gpt_oss_fallback" and fb["models"]["anthropic/claude-haiku-4.5"] == base["models"]["anthropic/claude-haiku-4.5"]
-    c0, c1 = rx.cell_counts(rx.expand(base)), rx.cell_counts(rx.expand(fb))
-    assert c0[(G, "budget_severe")] == 100 and (G, "budget_severe") not in c1          # effort low is not run
-    assert c1[(G, "budget_moderate")] == 100 and c1[(G, "control")] == 100
-    assert {k: v for k, v in c0.items() if k[0] != G} == {k: v for k, v in c1.items() if k[0] != G}
-    assert {u.cell.get("level") for u in rx.expand(fb) if u.model == G} <= {"baseline", "moderate"}
-    # exp1 has the same variant; exp3 has no gpt-oss and no variant
-    assert rx.apply_variant(rx.load_config(ROOT / "configs/exp1.yaml"), "gpt_oss_fallback")["providers"] == {G: ["Darkbloom"]}
+    assert OpenRouterModel.PINNED_PROVIDERS[G] == ["Darkbloom"]
+    for name in ("exp1", "exp2"):
+        cfg = rx.load_config(ROOT / f"configs/{name}.yaml")
+        assert cfg["models"][G] == {"baseline": "high", "moderate": "medium"} and "providers" not in cfg
+        assert rx.apply_variant(cfg, None) is cfg
+        client = rx.real_factory(cfg)(G)                      # the client a real run builds
+        levels = {rx._level(cfg, u.model, u.cell["level"])[1] for u in rx.expand(cfg, include_secondary=True) if u.model == G}
+        assert levels <= {"high", "medium"} and "high" in levels
+        for lv in levels:
+            assert client._extra_body(lv) == {"reasoning": {"effort": lv},
+                                              "provider": {"order": ["Darkbloom"], "allow_fallbacks": False}}
+        # Qwen stays on DeepInfra; Haiku is not pinned
+        assert rx.real_factory(cfg)("qwen/qwen3-14b")._extra_body(0)["provider"] == {"order": ["DeepInfra"], "allow_fallbacks": False}
+        assert "provider" not in rx.real_factory(cfg)("anthropic/claude-haiku-4.5")._extra_body(8000)
+    assert G not in rx.load_config(ROOT / "configs/exp3.yaml")["models"]
+    e2 = rx.cell_counts(rx.expand(rx.load_config(ROOT / "configs/exp2.yaml")))
+    assert (G, "budget_severe") not in e2 and e2[(G, "budget_moderate")] == 100 and e2[(G, "control")] == 100
+    assert rx.est_key(cfg, G) == G and rx.EST[(G, "high", "sm")] == (3260, 33.5) and rx.PRICES[G] == (0.015, 0.076)
+
+
+def test_deepinfra_variant_is_named_and_unused(tmp_path):
+    """The abandoned DeepInfra bf16 three-level design exists only as a variant that must be asked for."""
+    G, V = "openai/gpt-oss-20b", "gpt_oss_deepinfra_bf16"
+    for name in ("exp1", "exp2"):
+        base = rx.load_config(ROOT / f"configs/{name}.yaml")
+        assert list(base["variants"]) == [V]
+        old = rx.apply_variant(base, V)
+        assert old["providers"] == {G: ["DeepInfra"]} and old["variant"] == V
+        assert old["models"][G] == {"baseline": "high", "moderate": "medium", "severe": "low"}
+        assert "providers" not in base and base["models"][G] == {"baseline": "high", "moderate": "medium"}   # base untouched
+    assert rx.est_key(old, G) == G + "@DeepInfra" and (G + "@DeepInfra", "low", "sm") in rx.EST
     with pytest.raises(ValueError):
-        rx.apply_variant(rx.load_config(ROOT / "configs/exp3.yaml"), "gpt_oss_fallback")
-    assert rx.apply_variant(base, None) is base
-    # request body under the override: Darkbloom only, fallbacks off; the engine pin map is unchanged
-    m = OpenRouterModel(G, api_key="test-key-not-used", providers=fb["providers"][G])
-    assert m._extra_body("medium") == {"reasoning": {"effort": "medium"}, "provider": {"order": ["Darkbloom"], "allow_fallbacks": False}}
-    assert OpenRouterModel.PINNED_PROVIDERS[G] == ["DeepInfra"]
-    assert rx.est_key(fb, G) == G + "@Darkbloom" and rx.est_key(base, G) == G and (G + "@Darkbloom", "medium", "sm") in rx.EST
-    # results and call records carry the variant
+        rx.apply_variant(base, "gpt_oss_fallback")            # the old flag is gone
+    with pytest.raises(ValueError):
+        rx.apply_variant(rx.load_config(ROOT / "configs/exp3.yaml"), V)
+    # results and call records carry the variant name when one is used
     from engine import game
-    small = {**fb, "cells": [{"label": "control", "type": "sm", "condition": "control", "level": "baseline", "n": 3, "models": [G]}]}
+    small = {**old, "cells": [{"label": "control", "type": "sm", "condition": "control", "level": "baseline", "n": 3, "models": [G]}]}
     try:
         rx.Runner(small, tmp_path, lambda m: FakeModel(), dry_run=True).run(rx.expand(small))
     finally:
         game.set_model_call_caps(None)
     res = [json.loads(x) for x in (tmp_path / "results.jsonl").read_text().splitlines()]
     calls = [json.loads(x) for x in next(tmp_path.glob("calls_*.jsonl")).read_text().splitlines()]
-    assert len(res) == 3 and all(r["variant"] == "gpt_oss_fallback" and r["provider_override"] == ["Darkbloom"] for r in res)
-    assert all(c["variant"] == "gpt_oss_fallback" for c in calls)
-
+    assert len(res) == 3 and all(r["variant"] == V and r["provider_override"] == ["DeepInfra"] for r in res)
+    assert all(c["variant"] == V for c in calls)
 
 
 def test_exp2_threat_cells_are_exploratory(tmp_path):

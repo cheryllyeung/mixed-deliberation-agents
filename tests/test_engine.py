@@ -164,10 +164,10 @@ def test_qwen_request_pins_deepinfra():
     assert "provider" not in h._extra_body(1024) and h._extra_body(1024)["reasoning"] == {"max_tokens": 1024}
 
 
-def test_gpt_oss_request_pins_deepinfra_and_effort():
+def test_gpt_oss_request_pins_darkbloom_and_effort():
     m = OpenRouterModel("openai/gpt-oss-20b", api_key="test-key-not-used")
     extra = m._extra_body("high")
-    assert extra["provider"] == {"order": ["DeepInfra"], "allow_fallbacks": False}
+    assert extra["provider"] == {"order": ["Darkbloom"], "allow_fallbacks": False}
     assert extra["reasoning"] == {"effort": "high"}
     import pytest
     with pytest.raises(ValueError):
@@ -507,8 +507,8 @@ def test_provider_override_is_per_instance_and_keeps_fallbacks_off():
     m = OpenRouterModel("openai/gpt-oss-20b", api_key="test-key-not-used", providers=["SiliconFlow"])
     assert m._extra_body("low")["provider"] == {"order": ["SiliconFlow"], "allow_fallbacks": False}
     pinned = OpenRouterModel("openai/gpt-oss-20b", api_key="test-key-not-used")
-    assert pinned._extra_body("low")["provider"] == {"order": ["DeepInfra"], "allow_fallbacks": False}
-    assert OpenRouterModel.PINNED_PROVIDERS["openai/gpt-oss-20b"] == ["DeepInfra"]
+    assert pinned._extra_body("low")["provider"] == {"order": ["Darkbloom"], "allow_fallbacks": False}
+    assert OpenRouterModel.PINNED_PROVIDERS == {"qwen/qwen3-14b": ["DeepInfra"], "openai/gpt-oss-20b": ["Darkbloom"]}
 
 
 

@@ -2,7 +2,6 @@
 
     python scripts/run_experiment.py configs/exp1.yaml --dry-run      # FakeModel, counts + cost/time estimate
     python scripts/run_experiment.py configs/exp3.yaml --include-secondary
-    python scripts/run_experiment.py configs/exp2.yaml --variant gpt_oss_fallback   # prereg 3.2 rule (b)
     python scripts/run_experiment.py configs/exp3.yaml --dry-run --n-primary openai/gpt-oss-20b=50 \
         --n-primary anthropic/claude-haiku-4.5=30 --max-concurrent 16 --simulate-latency 0.002
 
@@ -55,9 +54,9 @@ AGENT_TYPES = {"sm", "oneshot"}
 # $ per million tokens (input, output); verified on OpenRouter 14 Nov 2026 (pilot report §1).
 PRICES = {
     "anthropic/claude-haiku-4.5": (1.00, 5.00),
-    "openai/gpt-oss-20b": (0.03, 0.14),
+    "openai/gpt-oss-20b": (0.015, 0.076),               # Darkbloom fp8 (the pinned provider); endpoints API, 24 Nov 2026
     "qwen/qwen3-14b": (0.12, 0.24),
-    "openai/gpt-oss-20b@Darkbloom": (0.015, 0.076),     # OpenRouter endpoints API, 24 Nov 2026
+    "openai/gpt-oss-20b@DeepInfra": (0.03, 0.14),       # bf16; unused variant gpt_oss_deepinfra_bf16
 }
 # Pilot-measured (output tokens incl. reasoning, latency s) per call. kind: sm | rg (repeated game).
 # gpt-oss and Qwen repeated-game values are not measured; the SM values are used.
@@ -65,15 +64,16 @@ EST = {
     ("anthropic/claude-haiku-4.5", "8000", "sm"): (2532, 22.0), ("anthropic/claude-haiku-4.5", "8000", "rg"): (1350, 20.0),
     ("anthropic/claude-haiku-4.5", "1024", "sm"): (868, 8.3),   ("anthropic/claude-haiku-4.5", "1024", "rg"): (680, 16.0),
     ("anthropic/claude-haiku-4.5", "0", "sm"): (86, 1.1),       ("anthropic/claude-haiku-4.5", "0", "rg"): (14, 1.7),
-    ("openai/gpt-oss-20b", "high", "sm"): (3050, 17.0),   ("openai/gpt-oss-20b", "high", "rg"): (3050, 17.0),
-    ("openai/gpt-oss-20b", "medium", "sm"): (800, 5.4),   ("openai/gpt-oss-20b", "medium", "rg"): (800, 5.4),
-    ("openai/gpt-oss-20b", "low", "sm"): (150, 1.2),      ("openai/gpt-oss-20b", "low", "rg"): (150, 1.2),
+    # gpt-oss on Darkbloom fp8, the pinned provider (pilot 17; means over 40 strategy-method calls per level)
+    ("openai/gpt-oss-20b", "high", "sm"): (3260, 33.5),   ("openai/gpt-oss-20b", "high", "rg"): (3260, 33.5),
+    ("openai/gpt-oss-20b", "medium", "sm"): (713, 8.0),   ("openai/gpt-oss-20b", "medium", "rg"): (713, 8.0),
+    ("openai/gpt-oss-20b", "low", "sm"): (125, 2.2),      ("openai/gpt-oss-20b", "low", "rg"): (125, 2.2),
     ("qwen/qwen3-14b", "None", "sm"): (2579, 52.0),       ("qwen/qwen3-14b", "None", "rg"): (2579, 52.0),
     ("qwen/qwen3-14b", "0", "sm"): (86, 3.9),             ("qwen/qwen3-14b", "0", "rg"): (86, 3.9),
-    # gpt-oss on Darkbloom fp8 (pilot 17; means over 40 strategy-method calls per level)
-    ("openai/gpt-oss-20b@Darkbloom", "high", "sm"): (3260, 33.5),  ("openai/gpt-oss-20b@Darkbloom", "high", "rg"): (3260, 33.5),
-    ("openai/gpt-oss-20b@Darkbloom", "medium", "sm"): (713, 8.0),  ("openai/gpt-oss-20b@Darkbloom", "medium", "rg"): (713, 8.0),
-    ("openai/gpt-oss-20b@Darkbloom", "low", "sm"): (125, 2.2),     ("openai/gpt-oss-20b@Darkbloom", "low", "rg"): (125, 2.2),
+    # gpt-oss on DeepInfra bf16 (pilot 14); only for the unused variant gpt_oss_deepinfra_bf16
+    ("openai/gpt-oss-20b@DeepInfra", "high", "sm"): (3050, 17.0),  ("openai/gpt-oss-20b@DeepInfra", "high", "rg"): (3050, 17.0),
+    ("openai/gpt-oss-20b@DeepInfra", "medium", "sm"): (800, 5.4),  ("openai/gpt-oss-20b@DeepInfra", "medium", "rg"): (800, 5.4),
+    ("openai/gpt-oss-20b@DeepInfra", "low", "sm"): (150, 1.2),     ("openai/gpt-oss-20b@DeepInfra", "low", "rg"): (150, 1.2),
 }
 
 
@@ -81,6 +81,13 @@ def est_key(cfg: dict, model: str) -> str:
     """Key into PRICES / EST: the model, or model@provider when the config routes it to another provider."""
     prov = (cfg.get("providers") or {}).get(model)
     return f"{model}@{prov[0]}" if prov else model
+
+
+def real_factory(cfg: dict):
+    """model name -> OpenRouter client for a real run. Providers come from the engine pin map unless the
+    config (through a variant) names others; fallbacks are off either way."""
+    from engine.models import OpenRouterModel
+    return lambda m: OpenRouterModel(m, providers=(cfg.get("providers") or {}).get(m))
 
 
 def apply_variant(cfg: dict, name: str | None) -> dict:
@@ -389,7 +396,7 @@ def main():
     ap.add_argument("--simulate-latency", type=float, default=None, metavar="SCALE",
                     help="dry run only: sleep pilot latency x SCALE per call and report the simulated wall time")
     ap.add_argument("--variant", default=None,
-                    help="apply a variant from the config's variants section, e.g. gpt_oss_fallback (prereg 3.2 rule b)")
+                    help="apply a named variant from the config's variants section; the main runs use none")
     ap.add_argument("--ignore-model-caps", action="store_true",
                     help="dry run only: drop the config's per-model caps (max_concurrent_calls)")
     a = ap.parse_args()
@@ -414,10 +421,9 @@ def main():
                    else lambda m: FakeModel(base=10, match_others=True))  # noqa: E731
     else:
         from dotenv import load_dotenv
-        from engine.models import OpenRouterModel
         load_dotenv(ROOT / ".env")
         out = Path(a.out or ROOT / "runs/main" / exp)
-        factory = lambda m: OpenRouterModel(m, providers=(cfg.get("providers") or {}).get(m))  # noqa: E731
+        factory = real_factory(cfg)
 
     print(f"{exp}: {len(units)} units in {len(cell_counts(units))} model x cell combinations"
           f"{' (incl. secondary)' if a.include_secondary else ''}")
@@ -425,7 +431,7 @@ def main():
         print(f"  {m:28s} {lab:24s} {n}")
     runner = Runner(cfg, out, factory, a.workers, a.dry_run, use_model_caps=not a.ignore_model_caps)
     print(f"call caps: process-wide {cap}; per model {runner.model_caps or 'none'}")
-    print(f"variant: {cfg.get('variant') or 'none (primary design)'}; provider overrides: {cfg.get('providers') or 'none'}")
+    print(f"variant: {cfg.get('variant') or 'none (the pre-registered design)'}; provider overrides: {cfg.get('providers') or 'none'}")
     summary = runner.run(units)
     print("run:", summary)
 

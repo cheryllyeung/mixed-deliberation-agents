@@ -38,7 +38,7 @@ PRICES = {
     "anthropic/claude-haiku-4.5": (1.00, 5.00),
     "qwen/qwen3-14b": (0.12, 0.24),
     "openai/gpt-4o-mini": (0.15, 0.60),
-    "openai/gpt-oss-20b": (0.03, 0.14),
+    "openai/gpt-oss-20b": (0.015, 0.076),   # Darkbloom fp8, the pinned provider since 24 Nov (DeepInfra bf16 was 0.03 / 0.14)
 }
 
 

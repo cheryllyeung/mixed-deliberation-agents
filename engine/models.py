@@ -67,10 +67,11 @@ class OpenRouterModel:
     OpenRouter otherwise routes between providers with different quantisations (an uncontrolled variable).
     """
 
-    # exact slug -> ordered provider list. Pinned: Qwen3-14B -> DeepInfra fp8; gpt-oss-20b -> DeepInfra bf16.
+    # exact slug -> ordered provider list. Pinned: Qwen3-14B -> DeepInfra fp8; gpt-oss-20b -> Darkbloom fp8
+    # (prereg 3.2: DeepInfra bf16 failed the availability gate on 24 Nov 2026, so the fallback is the design).
     PINNED_PROVIDERS = {
         "qwen/qwen3-14b": ["DeepInfra"],
-        "openai/gpt-oss-20b": ["DeepInfra"],
+        "openai/gpt-oss-20b": ["Darkbloom"],
     }
     EFFORT_LEVELS = ("low", "medium", "high")
 
@@ -86,7 +87,7 @@ class OpenRouterModel:
     def __init__(self, model: str, api_key: str | None = None, max_retries: int = 3, timeout_s: float | None = None,
                  providers: list[str] | None = None):
         """providers: ordered provider list for this instance only, used instead of PINNED_PROVIDERS
-        (fallbacks stay off). For provider checks; experiment runs use the pin map."""
+        (fallbacks stay off). For provider checks and named config variants; the main runs use the pin map."""
         from openai import OpenAI
         self.model = model
         self.providers = list(providers) if providers else None
