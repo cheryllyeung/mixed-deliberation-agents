@@ -114,7 +114,10 @@ def _call_with_retry(agent: AgentConfig, system: str, user: str, parser, seed: i
               seed=seed, prompt_system=system, prompt_user=user, raw_output=resp.text,
               parsed=value, parse_failed=last_err is not None, parse_error=last_err,
               retries=attempt, reasoning_tokens=resp.reasoning_tokens, output_tokens=resp.output_tokens,
-              latency_ms=resp.latency_ms, provider=resp.provider)
+              latency_ms=resp.latency_ms, provider=resp.provider,
+              # collected for exploratory qualitative analysis only; never fed back into a prompt
+              reasoning_text=getattr(resp, "reasoning_text", None),
+              reasoning_is_summary=getattr(resp, "reasoning_is_summary", None))
     return value
 
 

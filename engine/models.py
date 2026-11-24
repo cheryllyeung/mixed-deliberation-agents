@@ -16,6 +16,11 @@ class ModelResponse:
     provider: str | None = None          # upstream provider name reported by OpenRouter (e.g. "DeepInfra")
     raw: dict = field(default_factory=dict)
     failed_attempts: list = field(default_factory=list)  # [{attempt, kind, error, elapsed_ms}] before this success
+    # Reasoning returned by the provider, if any. Logged only: never put into a prompt, never used in a
+    # pre-registered outcome (prereg 4.5). reasoning_is_summary: True when the provider returns a summary
+    # of the reasoning and not the raw trace; None when no reasoning text came back.
+    reasoning_text: str | None = None
+    reasoning_is_summary: bool | None = None
 
 
 class ModelCallFailed(RuntimeError):
@@ -108,6 +113,32 @@ class OpenRouterModel:
             extra["provider"] = {"order": list(order), "allow_fallbacks": False}
         return extra
 
+    # Slug prefixes whose provider documents that the returned reasoning is a summary of the full trace,
+    # although OpenRouter labels it "reasoning.text" (Anthropic: summarised thinking on Claude 4 models).
+    SUMMARISED_REASONING_PREFIXES = ("anthropic/claude-",)
+
+    @classmethod
+    def _reasoning(cls, message, model: str = "") -> tuple[str | None, bool | None]:
+        """(reasoning text, is_summary) from an OpenRouter message: the "reasoning" string, else the text of
+        its reasoning_details entries. (None, None) when the provider returned no readable reasoning."""
+        extra = getattr(message, "model_extra", None) or {}
+
+        def get(key):
+            v = getattr(message, key, None)
+            return v if v is not None else extra.get(key)
+        kinds, texts = set(), []
+        for d in get("reasoning_details") or []:
+            d = d if isinstance(d, dict) else getattr(d, "__dict__", {})
+            kinds.add(d.get("type"))
+            t = d.get("text") or d.get("summary")
+            if isinstance(t, str) and t:
+                texts.append(t)
+        text = get("reasoning")
+        text = text if isinstance(text, str) and text else "\n".join(texts) or None
+        if text is None:
+            return None, None
+        return text, "reasoning.summary" in kinds or model.startswith(cls.SUMMARISED_REASONING_PREFIXES)
+
     @staticmethod
     def _retry_after_s(exc) -> float | None:
         """Seconds from a Retry-After header (delta-seconds or an HTTP date), or None."""
@@ -149,8 +180,10 @@ class OpenRouterModel:
                 details = usage.get("completion_tokens_details") or {}
                 # OpenRouter adds a top-level "provider" field that the OpenAI SDK keeps in model_extra.
                 provider = getattr(r, "provider", None) or (getattr(r, "model_extra", None) or {}).get("provider")
+                reasoning_text, is_summary = self._reasoning(r.choices[0].message, self.model)
                 return ModelResponse(
                     text=r.choices[0].message.content or "",
+                    reasoning_text=reasoning_text, reasoning_is_summary=is_summary,
                     reasoning_tokens=details.get("reasoning_tokens"),
                     output_tokens=usage.get("completion_tokens"),
                     latency_ms=(time.time() - t0) * 1000,
