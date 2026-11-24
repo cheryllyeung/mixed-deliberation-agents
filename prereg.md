@@ -181,6 +181,16 @@ The gate is re-run on the frozen prompts before Exp. 1 with n = 10 per configura
 - **Retry policy.** As in `engine/models.py`: HTTP timeout 180 s; up to 3 attempts for timeouts and other errors; up to 6 attempts for HTTP 429, with exponential back-off (5 s doubling to 120 s, with jitter, or the provider's `Retry-After`). A call "completes" if it returns a response within that policy; whether the response parses is reported separately.
 - **Where the reasoning levels differ a lot in latency,** the 200 calls may be split unevenly and a slow level run with fewer calls; the split is reported with the result.
 - **Consequence.** A model that fails is not run in that experiment; the remaining models run as planned and the report states which model was dropped and its completion rate. A model dropped here is not replaced by another model.
+
+Status on 24 Nov 2026 (dev data; logs in `runs/pilot/availability_*.jsonl`):
+
+| Model | Provider | Concurrency | Calls completed | 429 / timeouts | Gate |
+|---|---|---|---|---|---|
+| Haiku 4.5 | as routed (Amazon Bedrock, 200 of 200) | 16 | 200/200 (budget 8000: 100, budget 0: 100) | 0 / 0 | **pass** |
+| Qwen3-14B | DeepInfra (pinned) | 4 | 240/240 (reasoning off: 200, on: 40) | 0 / 0 | **pass** |
+| gpt-oss-20b | DeepInfra bf16 (pinned) | 4 | not run: a single probe call was refused on all 6 attempts (HTTP 429, "rate-limited upstream"), as were 225 attempts earlier the same day | — | **not passed** |
+
+If gpt-oss-20b has not passed on its pinned provider by the freeze, it is dropped from Exp. 1 and Exp. 2 and this is reported. Checks of the same model on other providers (pilot §17) are provider checks, not this gate; they count only if the pin in §3.2 is changed before the freeze.
 ## 6. Manipulation check
 
 Each channel has its own manipulation check. In every case the measure is the mean number of reasoning tokens per call, compared with that channel's own control (§0), per model. The checks are reported separately; passing one says nothing about another.
@@ -243,5 +253,7 @@ Bug fixes that do not change what the model sees or how outcomes are computed ar
 ## 12. Open items before the freeze
 
 - **Stakes (threat) text and pilot.** The threat prompt text (from Stanley Tsai) is not in `prompts/` yet and has not been piloted. If it is not supplied, checked against §3.3 (a)–(b) and piloted on dev data before the tag, the stakes channel is not part of the frozen design; adding it afterwards is a deviation (§11) and stays exploratory.
+
+- **gpt-oss-20b provider.** The pinned provider (DeepInfra bf16) has not passed the availability gate (§5.1) and no other provider serves bf16. To be decided before the tag: keep the pin and drop gpt-oss if it still fails, or change the pin to an fp8 provider (pilot §17: Darkbloom honours reasoning effort and completed 200/200, but 17–23% of its answers at effort low are unparseable; SiliconFlow ignores reasoning effort). If the pin changes, the earlier DeepInfra bf16 gpt-oss results become exploratory.
 
 Remaining step otherwise: re-run the comprehension gate on the frozen prompts (§5), then tag.

@@ -40,6 +40,13 @@ def verdict(completed: int, n: int, threshold: float = THRESHOLD) -> bool:
     return n > 0 and completed / n >= threshold
 
 
+def level_key(b) -> str:
+    """One spelling per reasoning level, whatever type the JSONL reader gave it (None / NaN, 0 / 0.0, "low")."""
+    if b is None or (isinstance(b, float) and b != b):
+        return "None"
+    return str(int(b)) if isinstance(b, (int, float)) else str(b)
+
+
 def run_check(model: str, levels: list[tuple], cap: int, log: RunLogger, make_agent, run_tag: str = "",
               expected_provider: str | None = None) -> dict:
     """levels: [(reasoning_budget, n_calls)]. All calls are queued at once; at most cap are in flight."""
@@ -65,7 +72,7 @@ def run_check(model: str, levels: list[tuple], cap: int, log: RunLogger, make_ag
     have = df is not None and len(df) > 0
     per_level = {}
     for b, n in levels:
-        d = df[df.reasoning_budget.astype(str) == str(b)] if have else None
+        d = df[df.reasoning_budget.map(level_key) == level_key(b)] if have else None
         ok = d is not None and len(d) > 0
         per_level[str(b)] = {
             "calls": n, "completed": sum(done for lb, done, _ in out if lb == b),

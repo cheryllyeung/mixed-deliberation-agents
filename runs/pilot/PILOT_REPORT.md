@@ -488,3 +488,62 @@ Only DeepInfra serves bf16. It lists two bf16 endpoints: `deepinfra/bf16` ($0.03
 | (b) Haiku 50, gpt-oss 30 | 14,400 (9,000 / 5,400) | 39.19 (37.79 / 1.40) | 6.4 h | 4.5 h | 6.3 h | 3.2 h |
 
 With gpt-oss held to 4 calls in flight, raising the process-wide cap to 16 helps (b) far more than (a), because in (a) gpt-oss at `high` (23.6 of 24.9 sequential gpt-oss hours) is the bottleneck.
+
+## 17. Design change, availability gate, gpt-oss provider checks (24 Nov, afternoon)
+
+Dev data only. No prompt text changed. `PINNED_PROVIDERS` not changed; other providers were reached with a per-run override (`--provider`), fallbacks off, and their logs carry the provider name in the file name.
+
+### Design decisions (prereg §3.2, §3.4; configs)
+
+- **Exp. 3 and all live / replay / shock cells run on Haiku only**, 50 per primary (severe) cell, 30 per secondary (moderate) cell. gpt-oss and Qwen run at the individual level only (Exp. 1 and 2). Reason: gpt-oss at effort high is a flat non-contributor (26/30 flat schedules, 23/30 all-zero in §11; 15/15 zero contributions in §16), so unpressured groupmates would sit at the floor and spillover could not be detected. The Exp. 1 live baseline cell is Haiku only as well.
+- **Concurrency:** Haiku 16, gpt-oss 4, Qwen 4 per model; process-wide `max_concurrent_total` 24 in Exp. 1 and 2, 16 in Exp. 3 (the engine default stays 8 for scripts that do not set it).
+
+### Availability gate (prereg §5.1; `scripts/availability_check.py`, `availability_*.jsonl`, `availability_summary.jsonl`)
+
+| Model, provider | Concurrency | Completed | Parsed | 429 / timeouts | Latency mean (max) | Reasoning tokens | Cost | Wall | Result |
+|---|---|---|---|---|---|---|---|---|---|
+| Haiku 4.5, Amazon Bedrock (as routed) | 16 | 200/200 | 8000: 100/100; 0: 100/100 | 0 / 0 | 19.0 s (26.6); 1.5 s (6.8) | 2443; 0 | $1.41 | 2.2 min | **pass** |
+| Qwen3-14B, DeepInfra (pinned) | 4 | 240/240 | off: 200/200; on: 40/40 | 0 / 0 | off 1.6 s (4.1); on 61.8 s (103.4) | 0; 2377 | $0.04 | 11.8 min | **pass** |
+| gpt-oss-20b, DeepInfra bf16 (pinned) | 4 | gate not run | — | probe: 6 of 6 attempts 429 | — | — | — | — | **not passed** |
+
+### gpt-oss-20b on fp8 providers (provider checks, 4 calls in flight; not the gate)
+
+40-call check (20 low + 20 high): **SiliconFlow 40/40**, **Darkbloom 40/40**; no 429, no timeout on either.
+
+**SiliconFlow ignores reasoning effort.** Effort test, n = 10 per level: reasoning tokens low 625 / medium 822 / high 629 (and 815 vs 884 in the 40-call check). It cannot carry the compute-constraint manipulation, so the rest of the battery was run on Darkbloom, the other fp8 provider, not on SiliconFlow. SiliconFlow also does not accept a seed.
+
+**Darkbloom (fp8)**, with DeepInfra bf16 (§11, §14) for comparison:
+
+| | low | medium | high |
+|---|---|---|---|
+| Effort test, n = 10: reasoning tokens mean (range) | 61 (23–132) | 506 (95–1205) | 3047 (999–8290) |
+| DeepInfra bf16, same test | 88 | 798 | 2245 |
+| Comprehension, working mode, n = 5 | 0.92 (46/50) | 0.96 (48/50) | 0.92 (46/50; all 4 misses had no parseable answer) |
+| SM n = 30: parsed after retries | **23/30** (29 retries) | 30/30 (6 retries) | 30/30 (4 retries) |
+| SM unconditional mean | 9.57 | 6.40 | 3.27 |
+| DeepInfra bf16 unconditional mean | 9.40 | 5.00 | 2.67 |
+| SM unconditional distribution | 0×2, 10×20, 20 | 0×12, 5×2, 10×13, 12, 20×2 | 0×20, 8, 10×9 |
+| SM distinct schedules / flat | 15/23 / 9/23 | 8/30 / 20/30 | 5/30 / 20/30 |
+| SM slope q25 / median / q75 | −0.67 / 0 / 0.42 | 0 / 0 / 0.55 | 0 / 0 / 0.75 |
+| SM CC / FR / hump / other | 26 / 9 / 4 / 61 % | 27 / 37 / 0 / 37 % | 27 / 63 / 0 / 10 % |
+| SM reasoning tokens mean (range) | 60 (12–175) | 699 (146–1855) | 3247 (506–10719) |
+| SM latency median (max) | 1.9 s (3 s) | 7.7 s (24 s) | 24.8 s (99 s) |
+
+200-call check on Darkbloom at 4 calls in flight (100 low + 100 high): **200/200 completed**, 0 × 429, 0 timeouts, 100% Darkbloom; parsed after retries **low 83/100**, high 99/100; latency low 2.1 s (max 4.5), high 32.4 s (max 141.4); $0.05; 18.8 min.
+
+Reading:
+- On Darkbloom the effort manipulation is monotone and of the same size as on DeepInfra bf16, comprehension passes at all three levels, and the dose-response has the same direction (more reasoning, lower contributions; 9.57 / 6.40 / 3.27).
+- **Effort low on Darkbloom produces corrupted answers**: 23% of agents unparseable after 3 retries in the SM run, 17% in the 200-call check, 3 of 10 in the effort test. The raw outputs are damaged JSON (a 31-entry array, stray tokens inside the array such as `yla20`, `someday?`, `ял`). On DeepInfra bf16 the same level parsed 30/30. This is far above the 5% flag in prereg §8, and excluded agents are unlikely to be a random subset.
+- The earlier DeepInfra bf16 results for gpt-oss are not relabelled; they become exploratory only if the pin is changed.
+
+### Dry run with the new design (FakeModel; compressed-time replay with mean latencies, 48 unit workers)
+
+| Experiment | Units | Calls (Haiku / gpt-oss / Qwen) | Est. USD | Sequential | Simulated wall |
+|---|---|---|---|---|---|
+| Exp. 1 | 930 | 2,100 (1,500 / 300 / 300) | 12.89 | 14.2 h | 1.1 h |
+| Exp. 2 | 3,500 | 3,500 (1,200 / 1,200 / 1,100) | 14.86 | 25.8 h | 3.8 h |
+| Exp. 3 primary | 450 | 9,000 (Haiku) | 37.79 | 29.7 h | 2.1 h |
+| Exp. 3 with secondary | 600 | 12,300 (Haiku) | 53.40 | 45.3 h | 3.2 h |
+| **Total (Exp. 3 primary / with secondary)** | | **14,600 / 17,900** | **≈ 66 / 81** | | **≈ 7.0 h / 8.1 h** |
+
+Exp. 2 wall time is set by Qwen with reasoning on (1,000 calls at about 52 s, 4 in flight; the gate measured 62 s). No tails, timeouts or 429s are simulated. The exploratory threat cell (not in the config yet) would add 300 calls to Exp. 2.
