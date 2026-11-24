@@ -10,10 +10,12 @@ models:
   openai/gpt-oss-20b:         {baseline: high, moderate: medium, severe: low}
   qwen/qwen3-14b:             {baseline: null, severe: 0}
 
-# Model calls in flight, per model. The process-wide cap (engine.game.MAX_CONCURRENT_CALLS = 8) applies on top.
+# Model calls in flight: per model, and for the whole process (the sum of the per-model caps).
 max_concurrent_calls:
+  anthropic/claude-haiku-4.5: 16   # 32 calls at once at a cap of 16: no 429, no timeout (24 Nov)
   openai/gpt-oss-20b: 4            # DeepInfra returned 429 "rate-limited upstream" on 24 Nov
-  anthropic/claude-haiku-4.5: 8
+  qwen/qwen3-14b: 4                # same provider as gpt-oss
+max_concurrent_total: 24
 
 cells:
   - {label: control,        type: sm, condition: control,        level: baseline, n: 100}

@@ -15,7 +15,7 @@ after another; within a block, units from all cells are interleaved in a random 
 rather than on cells. The block id is written on every call record and every result.
 
 Units in a block run concurrently (thread pool); model calls are capped process-wide by
-engine.game.MAX_CONCURRENT_CALLS and per model by the config's max_concurrent_calls. Every model call goes through engine.game and is logged to
+the config's max_concurrent_total (engine default if absent) and per model by its max_concurrent_calls. Every model call goes through engine.game and is logged to
 runs/main/<exp>/calls_<model>.jsonl. A unit's outcome is appended to runs/main/<exp>/results.jsonl only
 when the unit is complete, so an interrupted run resumes by skipping unit_ids already in results.jsonl.
 
@@ -94,6 +94,8 @@ def validate(cfg: dict):
         raise ValueError("every experiment runs in at least 3 blocks")
     if "order_seed" not in cfg:
         raise ValueError("config needs an order_seed for the within-block unit order")
+    if int(cfg.get("max_concurrent_total", 1)) < 1:
+        raise ValueError("max_concurrent_total must be at least 1")
     for m, n in (cfg.get("max_concurrent_calls") or {}).items():
         if m not in cfg["models"] or int(n) < 1:
             raise ValueError(f"max_concurrent_calls: {m!r}: {n!r} (model must be listed under models, cap >= 1)")
@@ -342,7 +344,8 @@ def main():
     ap.add_argument("--workers", type=int, default=16, help="concurrent units (model calls are capped separately)")
     ap.add_argument("--out", default=None)
     ap.add_argument("--max-concurrent", type=int, default=None,
-                    help=f"model calls in flight, this process only (engine default {game.MAX_CONCURRENT_CALLS})")
+                    help=f"model calls in flight in this process (default: the config's max_concurrent_total, "
+                         f"else the engine default {game.MAX_CONCURRENT_CALLS})")
     ap.add_argument("--n-primary", action="append", default=[], metavar="MODEL=N",
                     help="dry run only: units per primary cell for one model (repeatable)")
     ap.add_argument("--simulate-latency", type=float, default=None, metavar="SCALE",
@@ -358,7 +361,9 @@ def main():
     if set(n_primary) - set(cfg["models"]):
         ap.error(f"--n-primary: unknown model {sorted(set(n_primary) - set(cfg['models']))}")
     units = expand(cfg, a.include_secondary, n_primary)
-    cap = game.set_max_concurrent_calls(a.max_concurrent) if a.max_concurrent else game.max_concurrent_calls()
+    # process-wide cap: --max-concurrent, else the config's max_concurrent_total, else the engine default
+    total = a.max_concurrent or cfg.get("max_concurrent_total")
+    cap = game.set_max_concurrent_calls(total) if total else game.max_concurrent_calls()
 
     if a.dry_run:
         from engine.models import FakeModel

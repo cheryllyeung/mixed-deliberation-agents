@@ -69,8 +69,20 @@ def test_cell_counts_and_secondary():
     assert with_sec[("fake/a", "sec")] == 3 and with_sec[("fake/b", "sec")] == 3
 
 
+def test_exp3_and_live_groups_are_haiku_only():
+    cfg = rx.load_config(ROOT / "configs/exp3.yaml")
+    assert list(cfg["models"]) == ["anthropic/claude-haiku-4.5"]
+    assert cfg["max_concurrent_calls"] == {"anthropic/claude-haiku-4.5": 16} and cfg["max_concurrent_total"] == 16
+    counts = rx.cell_counts(rx.expand(cfg, include_secondary=True))
+    assert {n for (m, lab), n in counts.items() if "moderate" not in lab} == {50}
+    assert {n for (m, lab), n in counts.items() if "moderate" in lab} == {30}
+    for name in ("exp1", "exp2", "exp3"):
+        units = rx.expand(rx.load_config(ROOT / f"configs/{name}.yaml"), include_secondary=True)
+        assert {u.model for u in units if u.type in rx.GROUP_TYPES} <= {"anthropic/claude-haiku-4.5"}
+
+
 def test_real_configs_expand():
-    for name, models in [("exp1", 3), ("exp2", 3), ("exp3", 2)]:
+    for name, models in [("exp1", 3), ("exp2", 3), ("exp3", 1)]:
         cfg = rx.load_config(ROOT / f"configs/{name}.yaml")
         units = rx.expand(cfg)
         assert {u.model for u in units} == set(list(cfg["models"])[:models])
@@ -192,15 +204,49 @@ def test_timed_fake_runs_the_same_calls(tmp_path, monkeypatch):
 
 def test_per_model_caps_come_from_the_config(tmp_path):
     from engine import game
-    for name in ("exp1", "exp2", "exp3"):
+    full = {"anthropic/claude-haiku-4.5": 16, "openai/gpt-oss-20b": 4, "qwen/qwen3-14b": 4}
+    for name in ("exp1", "exp2"):
         cfg = rx.load_config(ROOT / f"configs/{name}.yaml")
-        assert cfg["max_concurrent_calls"] == {"openai/gpt-oss-20b": 4, "anthropic/claude-haiku-4.5": 8}
+        assert cfg["max_concurrent_calls"] == full and cfg["max_concurrent_total"] == 24
     try:
         r = rx.Runner(cfg, tmp_path / "a", lambda m: FakeModel(), dry_run=True)
-        assert r.model_caps == game.model_call_caps() == {"openai/gpt-oss-20b": 4, "anthropic/claude-haiku-4.5": 8}
+        assert r.model_caps == game.model_call_caps() == full
+        with pytest.raises(ValueError):
+            rx.validate({**CFG, "max_concurrent_total": 0})
         assert rx.Runner(cfg, tmp_path / "b", lambda m: FakeModel(), dry_run=True, use_model_caps=False).model_caps == {}
         with pytest.raises(ValueError):
             rx.validate({**CFG, "max_concurrent_calls": {"not/listed": 4}})
     finally:
         game.set_model_call_caps(None)
+
+
+def test_availability_check_counts_completed_calls(tmp_path, monkeypatch):
+    sys.path.insert(0, str(ROOT / "scripts"))
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key-not-used")
+    import availability_check as av
+    from engine import game
+    from engine.game import AgentConfig
+    from engine.log import RunLogger, read_jsonl
+    from engine.models import ModelCallFailed
+    assert av.verdict(190, 200) and not av.verdict(189, 200) and not av.verdict(0, 0)
+
+    class Flaky(FakeModel):                       # every 10th call exhausts its retries after one logged 429
+        n, lock = 0, threading.Lock()
+
+        def complete(self, system, user, **kw):
+            with Flaky.lock:
+                Flaky.n += 1
+                k = Flaky.n
+            if k % 10 == 0:
+                raise ModelCallFailed("fake/m", [{"attempt": 0, "kind": "rate_limit", "error": "429", "elapsed_ms": 1.0}])
+            return super().complete(system, user, **kw)
+
+    log = RunLogger(tmp_path / "av.jsonl")
+    res = av.run_check("fake/m", [(8000, 20), (0, 20)], 4, log,
+                       lambda m, b: AgentConfig(Flaky(), m, reasoning_budget=b))
+    assert res["calls"] == 40 and res["completed"] == 36 and res["completion_rate"] == 0.9 and res["passed"] is False
+    assert sum(v["completed"] for v in res["per_level"].values()) == 36 and "http_429=4" in res["attempts"]
+    df = read_jsonl(log.path)
+    assert len(df) == 40 and (df.event == "attempt_rate_limit").sum() == 4      # every attempt is in the log
+    assert game.model_call_caps() == {} and game.max_concurrent_calls() == game.MAX_CONCURRENT_CALLS
 

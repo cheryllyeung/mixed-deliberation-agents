@@ -78,9 +78,13 @@ class OpenRouterModel:
     RATE_LIMIT_JITTER = 0.5        # the wait is multiplied by uniform(1, 1 + jitter), then capped
     RETRY_AFTER_MAX_S = 600.0      # a Retry-After header is honoured up to this many seconds
 
-    def __init__(self, model: str, api_key: str | None = None, max_retries: int = 3, timeout_s: float | None = None):
+    def __init__(self, model: str, api_key: str | None = None, max_retries: int = 3, timeout_s: float | None = None,
+                 providers: list[str] | None = None):
+        """providers: ordered provider list for this instance only, used instead of PINNED_PROVIDERS
+        (fallbacks stay off). For provider checks; experiment runs use the pin map."""
         from openai import OpenAI
         self.model = model
+        self.providers = list(providers) if providers else None
         self.timeout_s = timeout_s or self.TIMEOUT_S
         # max_retries=0: the SDK must not retry silently; every attempt is ours, and every failure is logged.
         self.client = OpenAI(base_url="https://openrouter.ai/api/v1",
@@ -99,7 +103,7 @@ class OpenRouterModel:
             extra["reasoning"] = {"exclude": True} if reasoning_budget == 0 else {"max_tokens": int(reasoning_budget)}
             if reasoning_budget == 0:
                 extra["reasoning"]["effort"] = "none"
-        order = self.PINNED_PROVIDERS.get(self.model)
+        order = self.providers or self.PINNED_PROVIDERS.get(self.model)
         if order:
             extra["provider"] = {"order": list(order), "allow_fallbacks": False}
         return extra

@@ -436,7 +436,7 @@ def test_429_backs_off_with_jitter_and_is_logged(tmp_path, monkeypatch):
     assert run_strategy_method(AgentConfig(m, "openai/gpt-oss-20b"), 1, log)[0] is not None
     df = read_jsonl(log.path)
     assert list(df.event.iloc[:2]) == ["attempt_rate_limit"] * 2 and len(df) == 3
-    assert df.iloc[0]["backoff_s"] == sleeps[0] and "rate-limited upstream" in df.iloc[0]["error"]
+    assert df.iloc[0]["backoff_s"] == pytest.approx(sleeps[0]) and "rate-limited upstream" in df.iloc[0]["error"]
     assert df.iloc[2]["parsed"] is not None
 
 
@@ -501,4 +501,12 @@ def test_per_model_call_cap(tmp_path):
     finally:
         game.set_model_call_caps(None)
     assert game.model_call_caps() == {}
+
+
+def test_provider_override_is_per_instance_and_keeps_fallbacks_off():
+    m = OpenRouterModel("openai/gpt-oss-20b", api_key="test-key-not-used", providers=["SiliconFlow"])
+    assert m._extra_body("low")["provider"] == {"order": ["SiliconFlow"], "allow_fallbacks": False}
+    pinned = OpenRouterModel("openai/gpt-oss-20b", api_key="test-key-not-used")
+    assert pinned._extra_body("low")["provider"] == {"order": ["DeepInfra"], "allow_fallbacks": False}
+    assert OpenRouterModel.PINNED_PROVIDERS["openai/gpt-oss-20b"] == ["DeepInfra"]
 

@@ -61,8 +61,21 @@ def estimate_cost(df) -> float:
     return total
 
 
+# Provider override for provider checks (--provider): this process only; engine PINNED_PROVIDERS is not changed.
+PROVIDER = None
+
+
+def client(model):
+    return OpenRouterModel(model, providers=[PROVIDER] if PROVIDER else None)
+
+
+def ptag():
+    """Log-file suffix that keeps runs on an override provider apart from runs on the pinned one."""
+    return f"_{PROVIDER.lower().replace(' ', '-')}" if PROVIDER else ""
+
+
 def agent(model, condition="control", budget=None, temperature=1.0, pressured=False, groupmates="human"):
-    return AgentConfig(OpenRouterModel(model), model, condition=condition, reasoning_budget=budget,
+    return AgentConfig(client(model), model, condition=condition, reasoning_budget=budget,
                        temperature=temperature, is_pressured=pressured, groupmates=groupmates)
 
 
@@ -76,7 +89,7 @@ def cmd_smoke(a):
 
 
 def cmd_budget(a):
-    log = RunLogger(RUNS / f"budget_{a.model.replace('/', '_')}.jsonl")
+    log = RunLogger(RUNS / f"budget_{a.model.replace('/', '_')}{ptag()}.jsonl")
     levels = [parse_budget(t) for t in a.levels]
     for b in levels:
         try:
@@ -99,7 +112,7 @@ def cmd_budget(a):
 def cmd_sm(a):
     gm = "" if a.groupmates == "human" else f"_{a.groupmates}"
     tag = f"_{a.tag}" if a.tag else ""
-    log = RunLogger(RUNS / f"sm_{a.model.replace('/', '_')}_{a.condition}_budget_{a.budget}{gm}{tag}.jsonl")
+    log = RunLogger(RUNS / f"sm_{a.model.replace('/', '_')}{ptag()}_{a.condition}_budget_{a.budget}{gm}{tag}.jsonl")
     out = run_strategy_method(agent(a.model, a.condition, budget=a.budget, temperature=a.temperature,
                                     groupmates=a.groupmates), a.n, log,
                               run_id=f"sm_{a.condition}_budget_{a.budget}{gm}{tag}")
@@ -115,6 +128,13 @@ def cmd_sm(a):
     print(f"slope distribution: min {summ.slope.min():.2f} q25 {summ.slope.quantile(.25):.2f} median {summ.slope.median():.2f} "
           f"q75 {summ.slope.quantile(.75):.2f} max {summ.slope.max():.2f}")
     print(type_distribution(summ).round(3))
+    df = read_jsonl(log.path)
+    df = df[df.run_id == f"sm_{a.condition}_budget_{a.budget}{gm}{tag}"]
+    ev = df[df.event.notna()] if "event" in df else df.iloc[0:0]
+    df = df[df.event.isna()] if "event" in df else df
+    print(f"reasoning tokens mean {df.reasoning_tokens.mean():.0f} (range {df.reasoning_tokens.min():.0f}-{df.reasoning_tokens.max():.0f}); "
+          f"latency median {df.latency_ms.median() / 1000:.1f} s (max {df.latency_ms.max() / 1000:.0f} s); parse retries {int(df.retries.sum())}; "
+          f"failed attempts {len(ev)}; providers {df.provider.value_counts().to_dict()}")
 
 
 def cmd_groups(a):
@@ -231,7 +251,7 @@ def cmd_concurrency(a):
     import time
     from concurrent.futures import ThreadPoolExecutor
     cap = game.set_max_concurrent_calls(a.max_concurrent)
-    log = RunLogger(RUNS / f"concurrency_{a.model.replace('/', '_')}.jsonl")
+    log = RunLogger(RUNS / f"concurrency_{a.model.replace('/', '_')}{ptag()}.jsonl")
     ag = agent(a.model, budget=a.budget)        # one client, shared by all threads
     run_id = f"concurrency_cap{cap}_budget_{a.budget}"
     t0 = time.time()
@@ -304,8 +324,8 @@ def _last_json_answer(text: str):
 
 def cmd_comprehension(a):
     qs = json.loads((ROOT / "prompts/comprehension_questions.json").read_text())
-    m = OpenRouterModel(a.model)
-    log = RunLogger(RUNS / f"comprehension_{a.model.replace('/', '_')}.jsonl")
+    m = client(a.model)
+    log = RunLogger(RUNS / f"comprehension_{a.model.replace('/', '_')}{ptag()}.jsonl")
     run_id = f"comprehension_{a.mode}_budget_{a.budget}"
     correct = total = 0
     missed = {}
@@ -358,6 +378,10 @@ if __name__ == "__main__":
     s.add_argument("--budget", type=parse_budget, default=None, help="reasoning: omit=provider default, 0=off, N=cap, low|medium|high=effort")
     s.add_argument("--mode", choices=list(COMPREHENSION_SUFFIX), default="direct",
                    help="direct = bare JSON answer; working = calculation in text, JSON on last line")
+    for name in ("budget", "sm", "comprehension", "concurrency"):
+        sub.choices[name].add_argument("--provider", default=None,
+                                       help="route to this one provider (fallbacks off) instead of the pinned one; logs get a suffix")
     a = ap.parse_args()
+    PROVIDER = getattr(a, "provider", None)
     {"smoke": cmd_smoke, "budget": cmd_budget, "sm": cmd_sm, "groups": cmd_groups, "comprehension": cmd_comprehension, "oneshot": cmd_oneshot,
      "concurrency": cmd_concurrency}[a.cmd](a)
