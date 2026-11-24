@@ -63,7 +63,9 @@ Availability gate (prereg §5.1; 200 calls per model at its configured concurren
 python scripts/availability_check.py --model anthropic/claude-haiku-4.5 --levels 8000:100 0:100
 ```
 
-Main experiments (group experiments run on Haiku only; gpt-oss and Qwen at the individual level):
+Main experiments. Group experiments run on Haiku only; gpt-oss and Qwen run at the individual level
+(Exp. 1 and 2). Reasoning levels: Haiku budget 8000 / 1024 / 0; gpt-oss effort high / medium; Qwen
+reasoning on / off. No flag is needed beyond the config:
 
 ```bash
 python scripts/run_experiment.py configs/exp1.yaml --dry-run    # fake model: call counts, cost, time
@@ -76,6 +78,11 @@ caps concurrent API calls per model and in total (`max_concurrent_calls` and `ma
 the config; Haiku 16, gpt-oss 4, Qwen 4), backs off
 and retries on HTTP 429, and resumes an interrupted run by skipping units already in
 `runs/main/<exp>/results.jsonl`. It refuses to read a test split before the freeze tag exists.
+
+Open-weight models are pinned to one provider with fallbacks off (`PINNED_PROVIDERS` in
+`engine/models.py`): gpt-oss-20b on Darkbloom (fp8), Qwen3-14B on DeepInfra (fp8). Haiku is routed by
+OpenRouter. The configs also hold a variant `gpt_oss_deepinfra_bf16`, the three-level design that was
+abandoned when DeepInfra failed the availability gate; it is kept for the record and is not used.
 
 ## Data
 
@@ -109,7 +116,7 @@ the dev splits only.
 
 ## Status
 
-- Pilot complete (14–15 Nov 2026, dev data only). See `runs/pilot/PILOT_REPORT.md`.
+- Pilots complete (14–15 and 24 Nov 2026, dev data only). See `runs/pilot/PILOT_REPORT.md`.
 - `prereg.md` is a draft; it is frozen with the `v1.0-frozen` tag on 27 Nov 2026.
 - Main runs (Exp. 1–3) start after the freeze. Exp. 4 (activation steering on a local Qwen3-14B) is
   gated on the Exp. 1–3 results.
@@ -117,7 +124,8 @@ the dev splits only.
 ## Pilot findings
 
 The reasoning-budget manipulation works on Claude Haiku 4.5 and gpt-oss-20b (mean reasoning tokens
-roughly 2,400 / 800 / 0–80 at the three levels); Qwen3-14B can only switch reasoning on or off. On both
+roughly 2,400 / 800 / 0–80 at the three levels piloted; the main runs use two levels for gpt-oss);
+Qwen3-14B can only switch reasoning on or off. On both
 Haiku and gpt-oss, more reasoning goes with lower contributions. Agent populations are homogeneous:
 without reasoning all agents give the same strategy, and with reasoning the conditional schedules are
 either a perfect match of others or all zero, unlike the imperfect conditional cooperation typical of

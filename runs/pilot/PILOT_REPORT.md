@@ -682,3 +682,33 @@ DeepInfra bf16 was probed three times on 24 Nov (14:54, 15:59, 22:26). Each sing
 **All gpt-oss results obtained on DeepInfra bf16 in this report are exploratory** (the budget, comprehension and strategy-method runs of §14, and the failed group pilot of §16). The Darkbloom runs of §17–§19 are the pilot basis for the gpt-oss design.
 
 `PINNED_PROVIDERS` in `engine/models.py` still lists DeepInfra for gpt-oss; the variant flag overrides it per run. Nothing is tagged.
+
+## 21. One design for gpt-oss, comprehension gate on the frozen prompts (24 Nov, 22:30–23:00)
+
+**Default route.** `PINNED_PROVIDERS` now pins gpt-oss-20b to Darkbloom, and `configs/exp1.yaml` and `configs/exp2.yaml` give it two levels (high, medium), so the main runs need no flag. The DeepInfra three-level design remains only as the unused variant `gpt_oss_deepinfra_bf16`. A test builds the client a real run would build for every config and checks that each gpt-oss request names Darkbloom only with fallbacks off; two live calls with no flag were answered by Darkbloom (2 of 2). Pilot log files for gpt-oss without a provider suffix hold DeepInfra records up to this change and Darkbloom records after it; every record carries its provider.
+
+Dry runs with no flag (compressed-time replay, mean latencies):
+
+| Experiment | Calls (Haiku / gpt-oss / Qwen) | Est. USD | Simulated wall |
+|---|---|---|---|
+| Exp. 1 | 2,100 (1,500 / 300 / 300) | 12.83 | 1.2 h |
+| Exp. 2 | 4,000 (1,500 / 1,400 / 1,100), 600 exploratory | 18.70 | 3.9 h |
+| Exp. 3 primary | 9,000 (Haiku) | 37.79 | 2.1 h |
+| Exp. 3 with secondary | 12,300 (Haiku) | 53.40 | 3.2 h |
+
+**Comprehension gate, frozen prompts, n = 10 passes of 10 questions per cell:**
+
+| Configuration | Provider | working | direct | Misses in working mode |
+|---|---|---|---|---|
+| Haiku 8000 | Amazon Bedrock | 100/100 | 100/100 | — |
+| Haiku 1024 | Amazon Bedrock | 100/100 | 100/100 | — |
+| Haiku 0 | Amazon Bedrock | 98/100 | 63/100 | Q6 ×2 (80 for 20) |
+| gpt-oss high | Darkbloom | 97/100 | 93/100 | Q1, Q5, Q7: no parseable answer |
+| gpt-oss medium | Darkbloom | 96/100 | 95/100 | Q0, Q8, Q9: no parseable answer; Q8 ×1 (10 for 16) |
+| Qwen on | DeepInfra | 93/100 | 100/100 | Q8 ×7 (10 for 16) |
+| Qwen off | DeepInfra | 95/100 | 51/100 | Q1 ×2, Q6 ×3 |
+
+All pass the 0.90 gate in working mode.
+
+**Availability gate and the 48-hour rule.** The passing gate runs started at 15:00 (Haiku, Qwen) and 16:00 (gpt-oss on Darkbloom) on 24 Nov, so they cover a freeze up to 26 Nov, 15:00 (UTC+8). A freeze on 27 Nov needs all three re-run within the 48 hours before the tag.
+

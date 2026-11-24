@@ -15,7 +15,8 @@ pre-registration: once a rule is broken the result cannot be repaired afterwards
 ## Prompts
 
 - Prompts must not contain leading words: cooperate, defect, fair, selfish, free ride. A test checks
-  this.
+  the rules and every condition text.
+- A text condition that is compared with `neutral` must be within 6 words of it. A test checks this.
 - Every change to prompt text or to a condition is noted explicitly in the commit message and in the
   summary of the work. After the freeze, every such change is also written to `deviations.md` with
   the date, the reason and the expected impact.
@@ -28,6 +29,10 @@ pre-registration: once a rule is broken the result cannot be repaired afterwards
 - Each agent is an independent model call. Agents never communicate with each other, and never see
   the research question or the hypotheses.
 - Use the cheap models only (Haiku 4.5, gpt-oss-20b, Qwen3-14B class).
+- Open-weight models are pinned to one provider with fallbacks off: gpt-oss-20b on Darkbloom,
+  Qwen3-14B on DeepInfra (`PINNED_PROVIDERS` in `engine/models.py`). Do not change a pin, enable
+  fallbacks or substitute another model. Main runs are started from the config with no `--variant`;
+  the `gpt_oss_deepinfra_bf16` variant in the configs is a record of an abandoned design.
 
 ## Design and analysis
 
