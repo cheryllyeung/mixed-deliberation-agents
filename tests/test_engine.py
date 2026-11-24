@@ -586,3 +586,55 @@ def test_text_conditions_within_six_words_of_neutral():
     assert len(names) == 9
     for name in names:
         assert abs(len(condition(name).split()) - n) <= 6, name
+
+
+# --- Exp. 2 pressure effects: each contrast uses its own Exp. 2 control cell (prereg 4.1) ---
+
+def _sm(label, u, n=9, experiment="exp2", model="m", **kw):
+    return [{"experiment": experiment, "model": model, "label": label, "type": "sm", "block": k % 3, "valid": True,
+             "value": [u + (k % 3), [min(20, u + (k % 3))] * 21], **kw} for k in range(n)]
+
+
+def test_pressure_effects_use_the_exp2_control_cells():
+    from analysis.individual import pressure_effects, control_label
+    res = (_sm("control", 10) + _sm("neutral", 4) + _sm("budget_severe", 2) + _sm("budget_moderate", 7)
+           + _sm("urgency_high_1", 9) + _sm("threat_1", 6, exploratory=True))
+    eff = pressure_effects(res, n_boot=200).set_index(["label", "outcome"])
+    # compute constraint vs the Exp. 2 control cell; text channels vs the Exp. 2 neutral cell
+    assert eff.loc[("budget_severe", "unconditional"), "control"] == "control"
+    assert eff.loc[("budget_severe", "unconditional"), "diff"] == pytest.approx(-8.0)
+    assert eff.loc[("budget_moderate", "unconditional"), "diff"] == pytest.approx(-3.0)
+    assert eff.loc[("urgency_high_1", "unconditional"), "control"] == "neutral"
+    assert eff.loc[("urgency_high_1", "unconditional"), "diff"] == pytest.approx(5.0)      # 9 - 4, not 9 - 10
+    assert eff.loc[("threat_1", "unconditional"), "diff"] == pytest.approx(2.0)
+    assert bool(eff.loc[("threat_1", "unconditional"), "exploratory"]) and not bool(eff.loc[("budget_severe", "unconditional"), "exploratory"])
+    assert eff.loc[("budget_severe", "unconditional"), "per_block"] == {0: -8.0, 1: -8.0, 2: -8.0}
+    assert control_label("control") is None and control_label("neutral") is None
+    assert control_label("rrr_time_pressure") == ("rrr", "rrr_forced_delay")
+    # the Exp. 1 baseline cell is never used as a control: mixing experiments is refused
+    with pytest.raises(ValueError, match="exp1"):
+        pressure_effects(res + _sm("sm_human", 15, experiment="exp1"), n_boot=50)
+    # a treatment cell without its control, or not in the same blocks as its control, is refused
+    with pytest.raises(ValueError, match="no 'control' control cell"):
+        pressure_effects(_sm("budget_severe", 2) + _sm("neutral", 4), n_boot=50)
+    with pytest.raises(ValueError, match="same blocks"):
+        pressure_effects(_sm("budget_severe", 2) + [r for r in _sm("control", 10) if r["block"] != 2], n_boot=50)
+    # contrasts stay within a model
+    two = res + _sm("control", 0, model="other") + _sm("budget_severe", 5, model="other")
+    e2 = pressure_effects(two, n_boot=50)
+    assert e2[(e2.model == "other") & (e2.outcome == "unconditional")]["diff"].tolist() == pytest.approx([5.0])
+
+
+def test_holm_within_model_and_outcome_for_urgency():
+    from analysis.individual import holm, pressure_effects
+    assert holm([0.01, 0.04, 0.03]) == pytest.approx([0.03, 0.06, 0.06])
+    assert holm([0.5]) == [0.5] and holm([0.2, 0.9, 0.001]) == pytest.approx([0.4, 0.9, 0.003])
+    labels = [f"urgency_{lv}_{i}" for lv in ("low", "high") for i in (1, 2, 3)]
+    res = _sm("control", 10) + _sm("neutral", 4) + _sm("budget_severe", 2)
+    for j, lab in enumerate(labels):
+        res += _sm(lab, 4 + j)
+    eff = pressure_effects(res, n_boot=50)
+    urg = eff[(eff.channel == "urgency") & (eff.outcome == "unconditional")]
+    assert len(urg) == 6 and urg.p_holm.notna().all() and (urg.p_holm >= urg.p - 1e-12).all()
+    assert urg.p_holm.tolist() == pytest.approx(holm(urg.p.tolist()))
+    assert eff[eff.channel == "compute"].p_holm.isna().all()          # no correction outside the urgency family
