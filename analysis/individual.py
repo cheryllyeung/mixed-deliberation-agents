@@ -19,6 +19,9 @@ from scipy import stats
 from .types import slope
 
 EXPERIMENT = "exp2"
+ALPHA = 0.05
+# Which criterion decides the verdict for a channel (prereg 2.1). The other one is reported alongside only.
+DECIDED_BY = {"compute": "ci", "urgency": "holm", "stakes": "none (exploratory)", "rrr": "none (comparison)"}
 
 
 def control_label(label: str) -> tuple[str, str] | None:
@@ -101,7 +104,13 @@ def pressure_effects(results: list[dict], n_boot: int = 5000, seed: int = 0) -> 
 
     Columns: model, channel, label, control, outcome, n, n_control, diff, ci_lo, ci_hi (uncorrected 95%),
     p (regression with block), p_holm (urgency channel only: Holm over the six paraphrases within
-    model and outcome), exploratory, per_block (the difference in each block).
+    model and outcome), exploratory, per_block (the difference in each block), and the verdict fields:
+
+      ci_excludes_0     True if the 95% bootstrap CI excludes 0. Decides H1a / H1b (compute channel).
+      holm_p_below_05   True if the Holm-adjusted p is below 0.05; None outside the urgency channel.
+                        Decides whether an urgency paraphrase "shows an effect" (H1c, see h1c_support).
+      decided_by        "ci" | "holm" | "none (...)": which of the two is the verdict for this row.
+      shows_effect      the verdict under decided_by; None where no confirmatory rule applies.
     """
     df = agent_table(results)
     out = []
@@ -122,11 +131,33 @@ def pressure_effects(results: list[dict], n_boot: int = 5000, seed: int = 0) -> 
                              for b in sorted(set(t.block))}
                 out.append(dict(model=model, channel=channel, label=label, control=ctrl, outcome=col,
                                 n=len(t), n_control=len(c), diff=point, ci_lo=lo, ci_hi=hi,
-                                p=ols_condition_p(t, c, col), p_holm=np.nan,
+                                p=ols_condition_p(t, c, col), p_holm=np.nan, ci_excludes_0=not (lo <= 0.0 <= hi),
                                 exploratory=channel == "stakes", per_block=per_block))
     res = pd.DataFrame(out)
     if len(res):
         fam = res[res.channel == "urgency"]
         for _, idx in fam.groupby(["model", "outcome"]).groups.items():
             res.loc[idx, "p_holm"] = holm(res.loc[idx, "p"].tolist())
+        res["holm_p_below_05"] = pd.Series([bool(ph < ALPHA) if ch == "urgency" else None
+                                            for ch, ph in zip(res.channel, res.p_holm)], dtype=object, index=res.index)
+        res["decided_by"] = res.channel.map(DECIDED_BY)
+        res["shows_effect"] = pd.Series([bool(ci) if d == "ci" else h if d == "holm" else None
+                                         for d, ci, h in zip(res.decided_by, res.ci_excludes_0, res.holm_p_below_05)],
+                                        dtype=object, index=res.index)
     return res
+
+
+def h1c_support(effects: pd.DataFrame) -> pd.DataFrame:
+    """H1c verdict per model x outcome x urgency level (low | high), from pressure_effects output:
+    supported only if at least two of the three paraphrases at that level show an effect (Holm-adjusted
+    p < 0.05) with the same sign. Otherwise it is reported as not paraphrase-robust."""
+    u = effects[effects.channel == "urgency"].copy()
+    u["level"] = u.label.str.split("_").str[1]
+    rows = []
+    for (model, outcome, level), g in u.groupby(["model", "outcome", "level"]):
+        hit = g[g.holm_p_below_05.astype(bool)]
+        pos, neg = int((hit["diff"] > 0).sum()), int((hit["diff"] < 0).sum())
+        rows.append(dict(model=model, outcome=outcome, level=level, paraphrases=len(g), with_effect=len(hit),
+                         positive=pos, negative=neg, h1c_supported=max(pos, neg) >= 2,
+                         sign="+" if pos >= 2 else "-" if neg >= 2 else "none"))
+    return pd.DataFrame(rows)

@@ -638,3 +638,47 @@ def test_holm_within_model_and_outcome_for_urgency():
     assert len(urg) == 6 and urg.p_holm.notna().all() and (urg.p_holm >= urg.p - 1e-12).all()
     assert urg.p_holm.tolist() == pytest.approx(holm(urg.p.tolist()))
     assert eff[eff.channel == "compute"].p_holm.isna().all()          # no correction outside the urgency family
+
+
+def test_verdict_fields_are_separate_and_named():
+    """prereg 2.1: CI decides H1a/H1b, Holm decides H1c; both are returned under distinct names."""
+    from analysis.individual import pressure_effects, h1c_support
+    res = _sm("control", 10, n=30) + _sm("neutral", 4, n=30) + _sm("budget_severe", 2, n=30) + _sm("budget_moderate", 10, n=30)
+    shifts = {"urgency_low_1": 0, "urgency_low_2": 0, "urgency_low_3": 6,        # one of three: not robust
+              "urgency_high_1": 6, "urgency_high_2": 6, "urgency_high_3": -4}    # two same sign, one opposite
+    for lab, d in shifts.items():
+        res += _sm(lab, 4 + d, n=30)
+    res += _sm("threat_1", 10, n=30, exploratory=True)
+    eff = pressure_effects(res, n_boot=300)
+    assert {"ci_excludes_0", "holm_p_below_05", "decided_by", "shows_effect"} <= set(eff.columns)
+    e = eff[eff.outcome == "unconditional"].set_index("label")
+    # compute: decided by the CI; no Holm verdict exists for these rows
+    assert e.loc["budget_severe", "decided_by"] == "ci" and bool(e.loc["budget_severe", "ci_excludes_0"])
+    assert e.loc["budget_severe", "holm_p_below_05"] is None and e.loc["budget_severe", "shows_effect"] is True
+    assert not bool(e.loc["budget_moderate", "ci_excludes_0"]) and e.loc["budget_moderate", "shows_effect"] is False
+    # urgency: decided by Holm; the CI flag is still there but is not the verdict
+    assert e.loc["urgency_high_1", "decided_by"] == "holm"
+    assert e.loc["urgency_high_1", "holm_p_below_05"] is True and e.loc["urgency_high_1", "shows_effect"] is True
+    assert e.loc["urgency_low_1", "holm_p_below_05"] is False and e.loc["urgency_low_1", "shows_effect"] is False
+    # stakes: exploratory, no confirmatory verdict
+    assert e.loc["threat_1", "shows_effect"] is None and e.loc["threat_1", "decided_by"].startswith("none")
+    sup = h1c_support(eff)
+    s = sup[sup.outcome == "unconditional"].set_index("level")
+    assert s.loc["high", "with_effect"] == 3 and s.loc["high", "positive"] == 2 and s.loc["high", "negative"] == 1
+    assert bool(s.loc["high", "h1c_supported"]) and s.loc["high", "sign"] == "+"
+    assert s.loc["low", "with_effect"] == 1 and not bool(s.loc["low", "h1c_supported"]) and s.loc["low", "sign"] == "none"
+    urg = eff[eff.channel == "urgency"]
+    assert (urg.shows_effect == urg.holm_p_below_05).all()
+
+
+def test_ci_rule_and_h4_contrast():
+    from analysis.groups import ci_excludes, impulse_response_contrast
+    assert ci_excludes((0.2, 1.0)) and not ci_excludes((-0.1, 1.0)) and not ci_excludes((0.0, 1.0))
+    assert ci_excludes((1.2, 3.0), 1.0) and not ci_excludes((0.8, 3.0), 1.0)
+    run = lambda post: [{"focal": 10}] * 4 + [{"focal": post}] * 6       # noqa: E731
+    shock_p, steady_p = [run(4)] * 8, [run(10)] * 8                       # pressured: drops by 6 after the shock
+    shock_u, steady_u = [run(8)] * 8, [run(10)] * 8                       # unpressured: drops by 2
+    point, ci = impulse_response_contrast(shock_p, steady_p, shock_u, steady_u, n_boot=200)
+    assert point == pytest.approx(-4.0) and ci == pytest.approx((-4.0, -4.0)) and ci_excludes(ci)
+    point0, ci0 = impulse_response_contrast(shock_u, steady_u, shock_u, steady_u, n_boot=200)
+    assert point0 == pytest.approx(0.0) and not ci_excludes(ci0)

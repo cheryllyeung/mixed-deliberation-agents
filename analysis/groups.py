@@ -25,6 +25,12 @@ def bootstrap_mean_diff(a: np.ndarray, b: np.ndarray, n_boot: int = 5000, seed: 
     return point, (float(lo), float(hi))
 
 
+def ci_excludes(ci, value: float = 0.0) -> bool:
+    """Decision rule for H1a, H1b, H2, H3, H4 (prereg 2.1): the 95% bootstrap CI excludes the given value
+    (0 for differences, 1 for the amplification ratio)."""
+    return not (ci[0] <= value <= ci[1])
+
+
 def spillover(groups_E: list[list[dict]], groups_B: list[list[dict]], focal_index: int = 0):
     """Mean contribution of the three UNPRESSURED agents in E minus mean contribution in B.
     Unit = group. Returns (point, CI)."""
@@ -83,6 +89,21 @@ def impulse_response(shock_runs: list[list[dict]], control_runs: list[list[dict]
         point, ci = bootstrap_mean_diff(s[:, k], c[:, k])
         rows.append({"round": k + 1, "diff": point, "lo": ci[0], "hi": ci[1]})
     return pd.DataFrame(rows)
+
+
+def impulse_response_contrast(shock_p: list[list[dict]], steady_p: list[list[dict]], shock_u: list[list[dict]],
+                              steady_u: list[list[dict]], shock_round: int = 4, n_boot: int = 5000, seed: int = 0):
+    """H4 decision contrast (prereg 2.1): the post-shock response under a compute constraint minus the
+    post-shock response without one, where a response is the mean focal contribution over the rounds
+    after the shock (5-10) in the shock runs minus the same in the steady runs.
+    Unit = run; the four sets of runs are resampled independently. Returns (point, CI)."""
+    m = [np.array([np.mean([r["focal"] for r in run[shock_round:]]) for run in runs])
+         for runs in (shock_p, steady_p, shock_u, steady_u)]
+    rng = np.random.default_rng(seed)
+    point = float((m[0].mean() - m[1].mean()) - (m[2].mean() - m[3].mean()))
+    b = [np.array([rng.choice(x, len(x)).mean() for _ in range(n_boot)]) for x in m]
+    lo, hi = np.percentile((b[0] - b[1]) - (b[2] - b[3]), [2.5, 97.5])
+    return point, (float(lo), float(hi))
 
 
 def collapse_round(rounds: list[dict], agents=(1, 2, 3), last_round: int = 9) -> int | None:
