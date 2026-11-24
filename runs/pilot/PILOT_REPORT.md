@@ -447,3 +447,44 @@ Haiku 8000 is ~80% of the cost. gpt-oss and Qwen repeated-game tokens are unmeas
 - **Exp. 3 sizes:** 50 per primary (severe) cell, 30 per secondary (moderate) cell.
 - **Group collapse** (`analysis.groups.collapse_round`, `collapse_rate`): non-focal agents' mean contribution 0 in two consecutive rounds before round 10; proportion with Wilson 95% CI. Pilot (n = 3 each): **B 3/3** (rounds 5, 1, 4), **E1024 3/3** (rounds 4, 3, 7), **E0 1/3** (round 3).
 - Dry run with blocking: Exp. 1 3,300 calls ≈ $13 ≈ 2.5 h; Exp. 2 3,500 calls ≈ $15 ≈ 3.2 h; Exp. 3 primary 18,000 calls ≈ $40 ≈ 6.8 h (24,600 calls ≈ $56 ≈ 9.8 h with secondary cells). Hours are lower bounds with 8 concurrent calls. Total primary ≈ 24,800 calls, ≈ $68.
+
+## 16. Concurrency check, gpt-oss rate limiting, Exp. 3 planning (24 Nov)
+
+Dev data only. No prompt text changed. gpt-oss-20b stayed pinned to DeepInfra with fallbacks off throughout.
+
+### Concurrency check at a cap of 16 (`concurrency_*.jsonl`; 32 strategy-method calls issued at once)
+
+| Model | Level | Completed | HTTP 429 | Timeouts | Latency mean / max | Wall |
+|---|---|---|---|---|---|---|
+| Haiku 4.5 | budget 0 | 32/32 (32 parsed) | 0 | 0 | 3.0 s / 6.7 s | 6.8 s |
+| gpt-oss-20b | low | **0/32** | **96 of 96 attempts** | 0 | — | — |
+
+The gpt-oss failure is not a concurrency result: a single call sent on its own minutes later also returned 429. The provider body reads "openai/gpt-oss-20b is temporarily rate-limited upstream". The 16-concurrency test for gpt-oss was then dropped. `MAX_CONCURRENT_CALLS` is still 8.
+
+### gpt-oss-20b group pilot: not obtained (`groups_openai_gpt-oss-20b.jsonl`)
+
+Design as in §13: B (all four at high), E-low, E-medium, 3 live groups each; replay of 2 human dev sequences at high and low; shock at high, 2 runs; 15 jobs, at most 4 calls in flight. Single-call probes 20 minutes apart: the first still got 429; the second succeeded after two 429s. The pilot was then started (09:29–09:59) and **all 15 jobs failed**: 15 calls completed (all at `high`, 13 of them round-1 decisions), 225 attempts returned 429, and every job hit a call that was refused on all 6 attempts (back-off 5 s doubling to 120 s, about 3 minutes in total). No `Retry-After` header came with any 429. No group finished a round, so there are **no per-round means, rounds 1–9 means, round-10 values or collapse counts for gpt-oss**.
+
+What the 15 completed calls show (not an estimate): all 15 contributions were 0; repeated-game call at `high` ≈ 1,877 reasoning tokens, 1,754 output tokens, latency mean 24.2 s (median 18.5 s); 100% DeepInfra; cost $0.004; wall 32.2 min.
+
+### Engine changes
+
+- `OpenRouterModel`: HTTP 429 has its own retry budget (6 attempts) with exponential back-off and jitter (5 s start, ×2, capped at 120 s, each wait × uniform(1, 1.5)); a `Retry-After` header is used instead when present (ceiling 600 s). Each 429 attempt is a JSONL record (`event = attempt_rate_limit`, with `backoff_s`, `retry_after_s`). Timeouts and other errors keep their 3 attempts. The provider's error body is now logged with every failed attempt.
+- `engine/game.py`: per-model caps on calls in flight (`set_model_call_caps`), on top of the process-wide cap; `set_max_concurrent_calls` changes the process-wide cap for one process without touching the default.
+- Configs: `max_concurrent_calls` = gpt-oss 4, Haiku 8 (Qwen has no cap of its own yet).
+- 51 tests pass.
+
+### Providers for `openai/gpt-oss-20b` (OpenRouter endpoints API, 24 Nov)
+
+Only DeepInfra serves bf16. It lists two bf16 endpoints: `deepinfra/bf16` ($0.030 / $0.140 per M tokens in / out) and `deepinfra/bf16/flex` (a cheaper service tier, $0.024 / $0.112, marked degraded at the time). Other providers: Darkbloom fp8 ($0.015 / $0.076), SiliconFlow fp8 ($0.040 / $0.180), AkashML fp4 ($0.018 / $0.090), CoreWeave fp4 ($0.030 / $0.130), Parasail fp4 ($0.030 / $0.150), PrimeIntellect fp4 ($0.200 / $0.300), Amazon Bedrock (precision not stated, $0.070 / $0.150), Groq (precision not stated, $0.075 / $0.300). The pin was not changed.
+
+### Exp. 3 planning dry run (FakeModel; primary cells only; `--n-primary`, `--simulate-latency 0.002`, 32 unit workers)
+
+(a) gpt-oss 50 per primary cell, Haiku 30. (b) Haiku 50, gpt-oss 30. Both are 720 units and 14,400 calls. Wall time is a compressed-time replay of the real schedule using mean latencies per call (no tails, timeouts or 429s). gpt-oss repeated-game latency and tokens are still the strategy-method figures (17 s, 3,050 tokens at `high`); the 15 calls above suggest about 24 s and 1,750 tokens.
+
+| Configuration | Calls (Haiku / gpt-oss) | Est. USD (Haiku / gpt-oss) | Wall, cap 8 | Wall, cap 16 | Wall, cap 8, no per-model caps | Wall, cap 16, no per-model caps |
+|---|---|---|---|---|---|---|
+| (a) gpt-oss 50, Haiku 30 | 14,400 (5,400 / 9,000) | 25.00 (22.67 / 2.33) | 7.9 h | 7.1 h | 6.1 h | 3.0 h |
+| (b) Haiku 50, gpt-oss 30 | 14,400 (9,000 / 5,400) | 39.19 (37.79 / 1.40) | 6.4 h | 4.5 h | 6.3 h | 3.2 h |
+
+With gpt-oss held to 4 calls in flight, raising the process-wide cap to 16 helps (b) far more than (a), because in (a) gpt-oss at `high` (23.6 of 24.9 sequential gpt-oss hours) is the bottleneck.
