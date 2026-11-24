@@ -306,4 +306,5 @@ Steps that remain before the tag, none of which changes the design:
 ## 13. Known limitations
 
 - **gpt-oss-20b runs on an fp8 quantisation and has one pressure level.** The bf16 provider was not available (§3.2). Results for gpt-oss describe the Darkbloom fp8 deployment, and its compute-constraint effect rests on one contrast (high vs medium), not a three-level ordering.
+- **Qwen with reasoning on has one systematic comprehension error.** It passes the comprehension gate at 0.93 (§5), but all 7 of its misses are on one question, Q8, which it got wrong in 7 of 10 passes: "The project total is 40. How many points does each member receive from the project?" The correct answer is 16 (0.4 × 40); Qwen answers 10, which is 40 divided by 4 without the 1.6 multiplier. This is a systematic error, not a random one.
 - **Condition texts differ in length.** `neutral` has 27 words; the urgency texts have 21–26 and the threat texts 26, 33 and 33. The tolerance is 6 words (§3.3), so a text-condition effect is not separated from a length difference of up to 6 words (about 22% of `neutral`). `control` (no text) is run alongside as a second reference.
