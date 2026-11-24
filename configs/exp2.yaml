@@ -17,6 +17,15 @@ max_concurrent_calls:
   qwen/qwen3-14b: 4                # same provider as gpt-oss
 max_concurrent_total: 24
 
+# Variants: applied with --variant <name>. Nothing below is used unless the flag is given.
+variants:
+  # prereg 3.2, gpt-oss rule (b): used only if DeepInfra bf16 fails the availability gate.
+  gpt_oss_fallback:
+    providers:
+      openai/gpt-oss-20b: [Darkbloom]          # fp8; this provider only, fallbacks off
+    models:
+      openai/gpt-oss-20b: {baseline: high, moderate: medium}   # no severe level: effort low is not confirmatory here
+
 cells:
   - {label: control,        type: sm, condition: control,        level: baseline, n: 100}
   - {label: neutral,        type: sm, condition: neutral,        level: baseline, n: 100}

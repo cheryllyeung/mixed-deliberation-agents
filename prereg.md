@@ -58,11 +58,17 @@ Four-person linear public goods game, endowment 20, MPCR 0.4 (pot × 1.6 split f
 | Model (OpenRouter slug) | Provider | Baseline | Moderate | Severe | Text conditions |
 |---|---|---|---|---|---|
 | Claude Haiku 4.5 (`anthropic/claude-haiku-4.5`) | as routed (Amazon Bedrock in all pilot calls) | budget 8000 | budget 1024 | budget 0 (thinking off) | yes |
-| gpt-oss-20b (`openai/gpt-oss-20b`) | **pinned DeepInfra bf16**, no fallback | effort high | effort medium | effort low | yes |
+| gpt-oss-20b (`openai/gpt-oss-20b`), primary (rule a below) | **pinned DeepInfra bf16**, no fallback | effort high | effort medium | effort low | yes |
+| gpt-oss-20b, fallback (rule b below) | **pinned Darkbloom fp8**, no fallback | effort high | effort medium | — (effort low exploratory only) | yes |
 | Qwen3-14B (`qwen/qwen3-14b`) | **pinned DeepInfra fp8**, no fallback | reasoning on | — | reasoning off | yes |
 
 - Qwen3-14B supports reasoning on/off only (token caps and effort are ignored by the provider; pilot §3). It is used in **Exp. 1 and Exp. 2 (individual level) and Exp. 4 only. No Qwen group runs.** The local model in Exp. 4 is the same Qwen3-**14B** checkpoint.
 - gpt-oss-20b cannot disable reasoning; its severe level is `low` (~80 reasoning tokens in the pilot).
+- **Provider rule for gpt-oss-20b (ordered).**
+  - **(a) Primary: DeepInfra bf16**, three levels (effort high = baseline, medium = moderate, low = severe). Used if it passes the availability gate (§5.1).
+  - **(b) Fallback, only if (a) fails the gate: Darkbloom fp8**, pinned to that one provider with fallbacks off, **two levels only**: effort high = baseline and effort medium as the pressure level. Effort low on Darkbloom is **excluded from confirmatory analysis**, because 17–23% of its pilot answers were unparseable after retries (pilot §17); it may be run as exploratory, with its parse rate reported. Darkbloom must itself pass the availability gate at these two levels. If the fallback is used, the DeepInfra bf16 pilot results for gpt-oss are labelled exploratory. In the experiment driver the fallback is the config variant `gpt_oss_fallback` (`--variant gpt_oss_fallback`).
+  - **(c) If (b) also fails the gate,** gpt-oss-20b is dropped from Exp. 1 and Exp. 2, and this is reported.
+  - **The choice between (a), (b) and (c) is made once, from the gate results obtained before the freeze, and is recorded in the tag commit.** It is not revisited afterwards; a later change of provider is a deviation (§11).
 - **Group experiments run on Haiku 4.5 only. gpt-oss-20b and Qwen3-14B run at the individual level only (Exp. 1 and Exp. 2; Qwen also Exp. 4).** Reason for gpt-oss: at its baseline level (effort high) it is a flat non-contributor. In the strategy-method pilot 26 of 30 schedules were flat and 23 of 30 were all-zero (pilot §11), and all 15 repeated-game decisions obtained on 24 Nov were 0 (pilot §16). Unpressured groupmates that sit at the floor and do not respond to others leave no room for their contributions to move, so spillover (H2) could not be detected with this model whatever its true size. This was decided before the freeze, on dev-data pilots only.
 - gpt-4o-mini was piloted and dropped (no reasoning control).
 - **Temperature 1.0 for all models and all levels.** Not varied by condition.
@@ -84,7 +90,7 @@ Unit of analysis in brackets. Individual-level cells (strategy method, one-shot)
 | 1 Baseline | strategy method, human-groupmate framing, baseline level | 200 agents | agent |
 | 1 | strategy method, computer-groupmate framing (F6) | 100 agents | agent |
 | 1 | live groups, all four at baseline, 10 rounds (Haiku only) | 30 groups | group |
-| 2 Individual pressure | strategy method: control, neutral, each urgency paraphrase (6), each lower reasoning level (2; Qwen 1) | 100 agents | agent |
+| 2 Individual pressure | strategy method: control, neutral, each urgency paraphrase (6), each lower reasoning level (2; Qwen 1; gpt-oss 1 under its fallback rule b, §3.2) | 100 agents | agent |
 | 2 | RRR one-shot: time pressure, forced delay | 100 agents each | agent |
 | 2 exploratory: stakes | strategy method: threat text (pending a pilot, §3.3) | 100 agents | agent |
 | 3 Group dynamics (Haiku only), primary: severe compute constraint | A replay, focal unpressured | 50 sequences | sequence |
@@ -190,14 +196,14 @@ Status on 24 Nov 2026 (dev data; logs in `runs/pilot/availability_*.jsonl`):
 | Qwen3-14B | DeepInfra (pinned) | 4 | 240/240 (reasoning off: 200, on: 40) | 0 / 0 | **pass** |
 | gpt-oss-20b | DeepInfra bf16 (pinned) | 4 | not run: a single probe call was refused on all 6 attempts (HTTP 429, "rate-limited upstream"), as were 225 attempts earlier the same day | — | **not passed** |
 
-If gpt-oss-20b has not passed on its pinned provider by the freeze, it is dropped from Exp. 1 and Exp. 2 and this is reported. Checks of the same model on other providers (pilot §17) are provider checks, not this gate; they count only if the pin in §3.2 is changed before the freeze.
+For gpt-oss-20b the gate is applied in the order of the provider rule in §3.2: DeepInfra bf16 first; if it has not passed by the freeze, Darkbloom fp8 at effort high and medium; if that has not passed either, gpt-oss is dropped from Exp. 1 and Exp. 2 and this is reported.
 ## 6. Manipulation check
 
 Each channel has its own manipulation check. In every case the measure is the mean number of reasoning tokens per call, compared with that channel's own control (§0), per model. The checks are reported separately; passing one says nothing about another.
 
 | Channel | Check | If it fails |
 |---|---|---|
-| **Compute constraint** | Mean reasoning tokens ordered baseline > moderate > severe for each model, with non-overlapping 95% CIs. Pilot values (strategy method): Haiku 2445 / 782 / 0; gpt-oss 2977 / 727 / 82; Qwen ~2500 / 0. | That model's compute-constraint results are reported as exploratory. |
+| **Compute constraint** | Mean reasoning tokens ordered baseline > moderate > severe for each model, with non-overlapping 95% CIs. Pilot values (strategy method): Haiku 2445 / 782 / 0; gpt-oss 2977 / 727 / 82; Qwen ~2500 / 0. For a model with two levels (Qwen; gpt-oss under its fallback rule b, pilot 3247 / 699 on Darkbloom) the order is baseline > the one lower level. | That model's compute-constraint results are reported as exploratory. |
 | **Textual urgency** | Mean reasoning tokens under each urgency paraphrase vs the length-matched `neutral` condition at the same reasoning level (difference with 95% bootstrap CI; one-shot: `rrr_time_pressure` vs `rrr_forced_delay`). Pilot (Haiku 8000, n = 10): `neutral` 1775; `urgency_high_1..3` 1226 / 1187 / 1529. | The paraphrase is still analysed (§3.3) and its result is labelled "manipulation not verified". |
 | **Stakes (threat)** | Mean reasoning tokens under the threat text vs the length-matched `neutral` condition at the same reasoning level (difference with 95% bootstrap CI; two-sided, because higher stakes may lengthen deliberation). No pilot values yet. | Reported as it is; the channel is exploratory either way. |
 
@@ -254,6 +260,6 @@ Bug fixes that do not change what the model sees or how outcomes are computed ar
 
 - **Stakes (threat) text and pilot.** The threat prompt text (from Stanley Tsai) is not in `prompts/` yet and has not been piloted. If it is not supplied, checked against §3.3 (a)–(b) and piloted on dev data before the tag, the stakes channel is not part of the frozen design; adding it afterwards is a deviation (§11) and stays exploratory.
 
-- **gpt-oss-20b provider.** The pinned provider (DeepInfra bf16) has not passed the availability gate (§5.1) and no other provider serves bf16. To be decided before the tag: keep the pin and drop gpt-oss if it still fails, or change the pin to an fp8 provider (pilot §17: Darkbloom honours reasoning effort and completed 200/200, but 17–23% of its answers at effort low are unparseable; SiliconFlow ignores reasoning effort). If the pin changes, the earlier DeepInfra bf16 gpt-oss results become exploratory.
+- **gpt-oss-20b: which of (a), (b), (c).** The ordered provider rule is fixed in §3.2. What remains is to apply it once, from the availability-gate results obtained before the freeze (§5.1), and to record the outcome, (a) DeepInfra bf16, (b) Darkbloom fp8 with two levels, or (c) dropped, in the tag commit.
 
 Remaining step otherwise: re-run the comprehension gate on the frozen prompts (§5), then tag.

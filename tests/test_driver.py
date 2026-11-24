@@ -257,3 +257,40 @@ def test_availability_check_counts_completed_calls(tmp_path, monkeypatch):
                        lambda m, b: AgentConfig(FakeModel(), m, reasoning_budget=b), expected_provider="Elsewhere")
     assert res["off_provider"] == 9 and res["completed"] == 0 and res["passed"] is False   # FakeModel reports "fake"
 
+
+def test_gpt_oss_fallback_variant_is_one_flag(tmp_path):
+    from engine.models import OpenRouterModel
+    G = "openai/gpt-oss-20b"
+    base = rx.load_config(ROOT / "configs/exp2.yaml")
+    fb = rx.apply_variant(base, "gpt_oss_fallback")
+    # the primary design is untouched; the variant swaps provider and levels for gpt-oss only
+    assert base["models"][G] == {"baseline": "high", "moderate": "medium", "severe": "low"} and "providers" not in base
+    assert fb["models"][G] == {"baseline": "high", "moderate": "medium"} and fb["providers"] == {G: ["Darkbloom"]}
+    assert fb["variant"] == "gpt_oss_fallback" and fb["models"]["anthropic/claude-haiku-4.5"] == base["models"]["anthropic/claude-haiku-4.5"]
+    c0, c1 = rx.cell_counts(rx.expand(base)), rx.cell_counts(rx.expand(fb))
+    assert c0[(G, "budget_severe")] == 100 and (G, "budget_severe") not in c1          # effort low is not run
+    assert c1[(G, "budget_moderate")] == 100 and c1[(G, "control")] == 100
+    assert {k: v for k, v in c0.items() if k[0] != G} == {k: v for k, v in c1.items() if k[0] != G}
+    assert {u.cell.get("level") for u in rx.expand(fb) if u.model == G} <= {"baseline", "moderate"}
+    # exp1 has the same variant; exp3 has no gpt-oss and no variant
+    assert rx.apply_variant(rx.load_config(ROOT / "configs/exp1.yaml"), "gpt_oss_fallback")["providers"] == {G: ["Darkbloom"]}
+    with pytest.raises(ValueError):
+        rx.apply_variant(rx.load_config(ROOT / "configs/exp3.yaml"), "gpt_oss_fallback")
+    assert rx.apply_variant(base, None) is base
+    # request body under the override: Darkbloom only, fallbacks off; the engine pin map is unchanged
+    m = OpenRouterModel(G, api_key="test-key-not-used", providers=fb["providers"][G])
+    assert m._extra_body("medium") == {"reasoning": {"effort": "medium"}, "provider": {"order": ["Darkbloom"], "allow_fallbacks": False}}
+    assert OpenRouterModel.PINNED_PROVIDERS[G] == ["DeepInfra"]
+    assert rx.est_key(fb, G) == G + "@Darkbloom" and rx.est_key(base, G) == G and (G + "@Darkbloom", "medium", "sm") in rx.EST
+    # results and call records carry the variant
+    from engine import game
+    small = {**fb, "cells": [{"label": "control", "type": "sm", "condition": "control", "level": "baseline", "n": 3, "models": [G]}]}
+    try:
+        rx.Runner(small, tmp_path, lambda m: FakeModel(), dry_run=True).run(rx.expand(small))
+    finally:
+        game.set_model_call_caps(None)
+    res = [json.loads(x) for x in (tmp_path / "results.jsonl").read_text().splitlines()]
+    calls = [json.loads(x) for x in next(tmp_path.glob("calls_*.jsonl")).read_text().splitlines()]
+    assert len(res) == 3 and all(r["variant"] == "gpt_oss_fallback" and r["provider_override"] == ["Darkbloom"] for r in res)
+    assert all(c["variant"] == "gpt_oss_fallback" for c in calls)
+

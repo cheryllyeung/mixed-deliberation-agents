@@ -547,3 +547,26 @@ Reading:
 | **Total (Exp. 3 primary / with secondary)** | | **14,600 / 17,900** | **≈ 66 / 81** | | **≈ 7.0 h / 8.1 h** |
 
 Exp. 2 wall time is set by Qwen with reasoning on (1,000 calls at about 52 s, 4 in flight; the gate measured 62 s). No tails, timeouts or 429s are simulated. The exploratory threat cell (not in the config yet) would add 300 calls to Exp. 2.
+
+## 18. gpt-oss provider rule, robustness note, fallback variant (24 Nov, evening)
+
+Dev data only. No prompt text changed. `PINNED_PROVIDERS` not changed.
+
+### Robustness note: the gpt-oss dose-response replicated across provider and precision
+
+Strategy method, control text, n = 30 per level, temperature 1.0. Unconditional contribution by reasoning effort (low / medium / high):
+
+| Provider, precision | low | medium | high | Reasoning tokens (low / medium / high) |
+|---|---|---|---|---|
+| DeepInfra bf16 (§14) | 9.40 | 5.00 | 2.67 | 82 / 727 / 2977 |
+| Darkbloom fp8 (§17) | 9.57 (23 of 30 parsed) | 6.40 | 3.27 | 60 / 699 / 3247 |
+
+The same monotone pattern (more reasoning, lower contribution) appears on two providers serving the model at two precisions, so it is not an artefact of one provider's deployment. The free-rider share rises with effort on both (DeepInfra 13 / 57 / 77 %; Darkbloom 9 / 37 / 63 %). Caveat: the Darkbloom low cell lost 7 of 30 agents to unparseable output.
+
+**SiliconFlow (fp8) ignores reasoning effort**: reasoning tokens 625 / 822 / 629 for low / medium / high (n = 10 each), and 815 vs 884 for low vs high in a separate 40-call check. A provider can accept the `reasoning.effort` field and not act on it; the manipulation check has to be run per provider.
+
+### Provider rule for gpt-oss (prereg §3.2) and the fallback variant
+
+(a) DeepInfra bf16 with three levels if it passes the availability gate; (b) otherwise Darkbloom fp8, pinned, fallbacks off, effort high and medium only (low exploratory); (c) otherwise dropped from Exp. 1 and 2. Decided once from the gate results before the freeze and recorded in the tag commit.
+
+`configs/exp1.yaml` and `configs/exp2.yaml` carry a `variants.gpt_oss_fallback` section; `python scripts/run_experiment.py configs/exp2.yaml --variant gpt_oss_fallback` routes gpt-oss to Darkbloom only and drops its severe level, leaving every other model and cell as in the primary design. Results and call records carry `variant`. 55 tests pass.

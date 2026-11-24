@@ -2,6 +2,7 @@
 
     python scripts/run_experiment.py configs/exp1.yaml --dry-run      # FakeModel, counts + cost/time estimate
     python scripts/run_experiment.py configs/exp3.yaml --include-secondary
+    python scripts/run_experiment.py configs/exp2.yaml --variant gpt_oss_fallback   # prereg 3.2 rule (b)
     python scripts/run_experiment.py configs/exp3.yaml --dry-run --n-primary openai/gpt-oss-20b=50 \
         --n-primary anthropic/claude-haiku-4.5=30 --max-concurrent 16 --simulate-latency 0.002
 
@@ -25,6 +26,7 @@ Replay sequences for Exp. 3 come from a *_test split, which the driver opens onl
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import random
 import shutil
@@ -55,6 +57,7 @@ PRICES = {
     "anthropic/claude-haiku-4.5": (1.00, 5.00),
     "openai/gpt-oss-20b": (0.03, 0.14),
     "qwen/qwen3-14b": (0.12, 0.24),
+    "openai/gpt-oss-20b@Darkbloom": (0.015, 0.076),     # OpenRouter endpoints API, 24 Nov 2026
 }
 # Pilot-measured (output tokens incl. reasoning, latency s) per call. kind: sm | rg (repeated game).
 # gpt-oss and Qwen repeated-game values are not measured; the SM values are used.
@@ -67,7 +70,37 @@ EST = {
     ("openai/gpt-oss-20b", "low", "sm"): (150, 1.2),      ("openai/gpt-oss-20b", "low", "rg"): (150, 1.2),
     ("qwen/qwen3-14b", "None", "sm"): (2579, 52.0),       ("qwen/qwen3-14b", "None", "rg"): (2579, 52.0),
     ("qwen/qwen3-14b", "0", "sm"): (86, 3.9),             ("qwen/qwen3-14b", "0", "rg"): (86, 3.9),
+    # gpt-oss on Darkbloom fp8 (pilot 17; means over 40 strategy-method calls per level)
+    ("openai/gpt-oss-20b@Darkbloom", "high", "sm"): (3260, 33.5),  ("openai/gpt-oss-20b@Darkbloom", "high", "rg"): (3260, 33.5),
+    ("openai/gpt-oss-20b@Darkbloom", "medium", "sm"): (713, 8.0),  ("openai/gpt-oss-20b@Darkbloom", "medium", "rg"): (713, 8.0),
+    ("openai/gpt-oss-20b@Darkbloom", "low", "sm"): (125, 2.2),     ("openai/gpt-oss-20b@Darkbloom", "low", "rg"): (125, 2.2),
 }
+
+
+def est_key(cfg: dict, model: str) -> str:
+    """Key into PRICES / EST: the model, or model@provider when the config routes it to another provider."""
+    prov = (cfg.get("providers") or {}).get(model)
+    return f"{model}@{prov[0]}" if prov else model
+
+
+def apply_variant(cfg: dict, name: str | None) -> dict:
+    """A copy of cfg with the named entry of its variants section applied. A variant may replace a
+    model's reasoning levels (models) and route a model to other providers, fallbacks off (providers).
+    A level the variant leaves out is not run: cells that need it are skipped for that model."""
+    if not name:
+        return cfg
+    variants = cfg.get("variants") or {}
+    if name not in variants:
+        raise ValueError(f"variant {name!r} is not defined in this config (defined: {sorted(variants)})")
+    v, out = variants[name], copy.deepcopy(cfg)
+    for m in list(v.get("models") or {}) + list(v.get("providers") or {}):
+        if m not in cfg["models"]:
+            raise ValueError(f"variant {name!r}: {m!r} is not listed under models")
+    for m, levels in (v.get("models") or {}).items():
+        out["models"][m] = dict(levels)
+    out["providers"] = {**(cfg.get("providers") or {}), **{m: list(p) for m, p in (v.get("providers") or {}).items()}}
+    out["variant"] = name
+    return out
 
 
 @dataclass
@@ -240,7 +273,8 @@ class Runner:
 
     def run_unit(self, u: Unit) -> dict:
         c, exp = u.cell, self.cfg["experiment"]
-        log = BlockLogger(self._log(u.model), block=u.block, unit_id=u.unit_id)
+        log = BlockLogger(self._log(u.model), block=u.block, unit_id=u.unit_id,
+                          **({"variant": self.cfg["variant"]} if self.cfg.get("variant") else {}))
         run_id = f"{exp}|{u.label}"
         cond = c.get("condition", "control")
         if u.type in AGENT_TYPES:
@@ -267,6 +301,7 @@ class Runner:
                "k": u.k, "block": u.block, "seed0": u.seed0,
                "levels": {x: c[x] for x in ("level", "focal_level", "others_level") if x in c},
                "condition": cond, "groupmates": c.get("groupmates", "human"), "secondary": bool(c.get("secondary")),
+               "variant": self.cfg.get("variant"), "provider_override": (self.cfg.get("providers") or {}).get(u.model),
                "ts": time.time(), **outcome}
         with self._lock, self.results_path.open("a", encoding="utf-8") as f:
             f.write(json.dumps(rec, default=str) + "\n")
@@ -299,7 +334,7 @@ def _level_key(budget) -> str:
     return "None" if budget is None else str(budget)
 
 
-def timed_fake_factory(scale: float):
+def timed_fake_factory(scale: float, cfg: dict | None = None):
     """FakeModel that also sleeps for the pilot-measured mean latency of the call x scale, so a dry run
     plays out the real schedule (blocks, unit workers, the four parallel calls of a round, the call cap)
     in compressed time. Latencies are the fixed means in EST: no tail, no timeouts, no rate limits."""
@@ -309,13 +344,13 @@ def timed_fake_factory(scale: float):
         class Timed(FakeModel):
             def complete(self, system, user, *, reasoning_budget=None, **kw):
                 kind = "sm" if '"conditional"' in user else "rg"
-                time.sleep(EST.get((model_name, _level_key(reasoning_budget), kind), (0, 0.0))[1] * scale)
+                time.sleep(EST.get((est_key(cfg or {}, model_name), _level_key(reasoning_budget), kind), (0, 0.0))[1] * scale)
                 return super().complete(system, user, reasoning_budget=reasoning_budget, **kw)
         return Timed(base=10, match_others=True)
     return factory
 
 
-def estimate(out_dir: Path) -> list[dict]:
+def estimate(out_dir: Path, cfg: dict | None = None) -> list[dict]:
     """Calls per model/level/kind from a (dry-run) call log, priced with pilot token + latency figures."""
     import pandas as pd
     rows = []
@@ -328,8 +363,9 @@ def estimate(out_dir: Path) -> list[dict]:
                                               else str(int(b)) if isinstance(b, (int, float)) else str(b))
         df["prompt_tok"] = (df.prompt_system.str.len() + df.prompt_user.str.len()) / 4
         for (model, level, kind), g in df.groupby(["model", "level", "kind"]):
-            out_tok, lat = EST.get((model, level, kind), (0, 0.0))
-            pin, pout = PRICES.get(model, (0, 0))
+            key = est_key(cfg or {}, model)
+            out_tok, lat = EST.get((key, level, kind), (0, 0.0))
+            pin, pout = PRICES.get(key, (0, 0))
             calls = len(g) * (1.0 + 0.0)          # attempts beyond the first are rare (pilot: <1%)
             usd = g.prompt_tok.sum() * pin / 1e6 + calls * out_tok * pout / 1e6
             rows.append(dict(model=model, level=level, kind=kind, calls=len(g), usd=usd, call_seconds=calls * lat))
@@ -350,12 +386,14 @@ def main():
                     help="dry run only: units per primary cell for one model (repeatable)")
     ap.add_argument("--simulate-latency", type=float, default=None, metavar="SCALE",
                     help="dry run only: sleep pilot latency x SCALE per call and report the simulated wall time")
+    ap.add_argument("--variant", default=None,
+                    help="apply a variant from the config's variants section, e.g. gpt_oss_fallback (prereg 3.2 rule b)")
     ap.add_argument("--ignore-model-caps", action="store_true",
                     help="dry run only: drop the config's per-model caps (max_concurrent_calls)")
     a = ap.parse_args()
     if (a.n_primary or a.simulate_latency or a.ignore_model_caps) and not a.dry_run:
         ap.error("--n-primary, --simulate-latency and --ignore-model-caps are planning options; use them with --dry-run")
-    cfg = load_config(a.config)
+    cfg = apply_variant(load_config(a.config), a.variant)
     exp = cfg["experiment"]
     n_primary = {m: int(n) for m, n in (x.rsplit("=", 1) for x in a.n_primary)}
     if set(n_primary) - set(cfg["models"]):
@@ -370,14 +408,14 @@ def main():
         out = Path(a.out or ROOT / "runs/main/_dryrun" / exp)
         if out.exists():
             shutil.rmtree(out)              # dry-run output only
-        factory = (timed_fake_factory(a.simulate_latency) if a.simulate_latency
+        factory = (timed_fake_factory(a.simulate_latency, cfg) if a.simulate_latency
                    else lambda m: FakeModel(base=10, match_others=True))  # noqa: E731
     else:
         from dotenv import load_dotenv
         from engine.models import OpenRouterModel
         load_dotenv(ROOT / ".env")
         out = Path(a.out or ROOT / "runs/main" / exp)
-        factory = OpenRouterModel
+        factory = lambda m: OpenRouterModel(m, providers=(cfg.get("providers") or {}).get(m))  # noqa: E731
 
     print(f"{exp}: {len(units)} units in {len(cell_counts(units))} model x cell combinations"
           f"{' (incl. secondary)' if a.include_secondary else ''}")
@@ -385,12 +423,13 @@ def main():
         print(f"  {m:28s} {lab:24s} {n}")
     runner = Runner(cfg, out, factory, a.workers, a.dry_run, use_model_caps=not a.ignore_model_caps)
     print(f"call caps: process-wide {cap}; per model {runner.model_caps or 'none'}")
+    print(f"variant: {cfg.get('variant') or 'none (primary design)'}; provider overrides: {cfg.get('providers') or 'none'}")
     summary = runner.run(units)
     print("run:", summary)
 
     if a.dry_run:
         import pandas as pd
-        est = pd.DataFrame(estimate(out))
+        est = pd.DataFrame(estimate(out, cfg))
         print(est.assign(usd=est.usd.round(2), hours_sequential=(est.call_seconds / 3600).round(1))
               .drop(columns="call_seconds").to_string(index=False))
         tot_calls, tot_usd, tot_s = int(est.calls.sum()), est.usd.sum(), est.call_seconds.sum()
