@@ -57,7 +57,13 @@ python scripts/pilot.py sm --model anthropic/claude-haiku-4.5 --budget 8000 --n 
 python scripts/pilot.py groups --model anthropic/claude-haiku-4.5
 ```
 
-Main experiments:
+Availability gate (prereg §5.1; 200 calls per model at its configured concurrency):
+
+```bash
+python scripts/availability_check.py --model anthropic/claude-haiku-4.5 --levels 8000:100 0:100
+```
+
+Main experiments (group experiments run on Haiku only; gpt-oss and Qwen at the individual level):
 
 ```bash
 python scripts/run_experiment.py configs/exp1.yaml --dry-run    # fake model: call counts, cost, time
@@ -66,7 +72,8 @@ python scripts/run_experiment.py configs/exp3.yaml --include-secondary
 ```
 
 The driver runs each experiment in three blocks with all cells interleaved in a seeded random order,
-caps concurrent API calls at 8 (and per model, from `max_concurrent_calls` in the config), backs off
+caps concurrent API calls per model and in total (`max_concurrent_calls` and `max_concurrent_total` in
+the config; Haiku 16, gpt-oss 4, Qwen 4), backs off
 and retries on HTTP 429, and resumes an interrupted run by skipping units already in
 `runs/main/<exp>/results.jsonl`. It refuses to read a test split before the freeze tag exists.
 

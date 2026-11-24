@@ -40,7 +40,8 @@ def verdict(completed: int, n: int, threshold: float = THRESHOLD) -> bool:
     return n > 0 and completed / n >= threshold
 
 
-def run_check(model: str, levels: list[tuple], cap: int, log: RunLogger, make_agent, run_tag: str = "") -> dict:
+def run_check(model: str, levels: list[tuple], cap: int, log: RunLogger, make_agent, run_tag: str = "",
+              expected_provider: str | None = None) -> dict:
     """levels: [(reasoning_budget, n_calls)]. All calls are queued at once; at most cap are in flight."""
     game.set_model_call_caps({model: cap})
     game.set_max_concurrent_calls(cap)
@@ -74,9 +75,12 @@ def run_check(model: str, levels: list[tuple], cap: int, log: RunLogger, make_ag
             "reasoning_tokens_mean": round(float(d.reasoning_tokens.mean())) if ok and d.reasoning_tokens.notna().any() else None,
         }
     n, completed = len(jobs), sum(done for _, done, _ in out)
+    # a call answered by a provider other than the expected one does not count as completed
+    off_provider = int((df.provider != expected_provider).sum()) if have and expected_provider else 0
+    completed -= off_provider
     return {"model": model, "concurrency": cap, "calls": n, "completed": completed,
             "completion_rate": round(completed / n, 4), "threshold": THRESHOLD, "passed": verdict(completed, n),
-            "per_level": per_level, "attempts": pilot.event_summary(events),
+            "off_provider": off_provider, "per_level": per_level, "attempts": pilot.event_summary(events),
             "providers": df.provider.value_counts().to_dict() if have else {},
             "est_cost_usd": round(pilot.estimate_cost(df), 4) if have else 0.0,
             "wall_s": round(wall, 1), "first_errors": sorted({e for _, done, e in out if not done})[:3]}
@@ -94,8 +98,10 @@ def main():
     cap = a.max_concurrent or int((yaml.safe_load(Path(a.config).read_text()).get("max_concurrent_calls") or {})[a.model])
     pilot.PROVIDER = a.provider
     log = RunLogger(pilot.RUNS / f"availability_{a.model.replace('/', '_')}{pilot.ptag()}.jsonl")
-    res = run_check(a.model, levels, cap, log, lambda m, b: pilot.agent(m, budget=b), run_tag=pilot.ptag())
-    res["provider_requested"] = a.provider or (OpenRouterModel.PINNED_PROVIDERS.get(a.model) or ["as routed"])[0]
+    expected = a.provider or (OpenRouterModel.PINNED_PROVIDERS.get(a.model) or [None])[0]
+    res = run_check(a.model, levels, cap, log, lambda m, b: pilot.agent(m, budget=b), run_tag=pilot.ptag(),
+                    expected_provider=expected)
+    res["provider_requested"] = expected or "as routed"
     res["kind"] = "provider check" if a.provider else "availability gate"
     res["ts"] = time.strftime("%Y-%m-%d %H:%M")
     with (pilot.RUNS / "availability_summary.jsonl").open("a", encoding="utf-8") as f:

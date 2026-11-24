@@ -249,4 +249,7 @@ def test_availability_check_counts_completed_calls(tmp_path, monkeypatch):
     df = read_jsonl(log.path)
     assert len(df) == 40 and (df.event == "attempt_rate_limit").sum() == 4      # every attempt is in the log
     assert game.model_call_caps() == {} and game.max_concurrent_calls() == game.MAX_CONCURRENT_CALLS
+    res = av.run_check("fake/m", [(0, 9)], 4, RunLogger(tmp_path / "av2.jsonl"),
+                       lambda m, b: AgentConfig(FakeModel(), m, reasoning_budget=b), expected_provider="Elsewhere")
+    assert res["off_provider"] == 9 and res["completed"] == 0 and res["passed"] is False   # FakeModel reports "fake"
 

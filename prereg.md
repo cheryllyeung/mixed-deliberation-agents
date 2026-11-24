@@ -63,6 +63,7 @@ Four-person linear public goods game, endowment 20, MPCR 0.4 (pot × 1.6 split f
 
 - Qwen3-14B supports reasoning on/off only (token caps and effort are ignored by the provider; pilot §3). It is used in **Exp. 1 and Exp. 2 (individual level) and Exp. 4 only. No Qwen group runs.** The local model in Exp. 4 is the same Qwen3-**14B** checkpoint.
 - gpt-oss-20b cannot disable reasoning; its severe level is `low` (~80 reasoning tokens in the pilot).
+- **Group experiments run on Haiku 4.5 only. gpt-oss-20b and Qwen3-14B run at the individual level only (Exp. 1 and Exp. 2; Qwen also Exp. 4).** Reason for gpt-oss: at its baseline level (effort high) it is a flat non-contributor. In the strategy-method pilot 26 of 30 schedules were flat and 23 of 30 were all-zero (pilot §11), and all 15 repeated-game decisions obtained on 24 Nov were 0 (pilot §16). Unpressured groupmates that sit at the floor and do not respond to others leave no room for their contributions to move, so spillover (H2) could not be detected with this model whatever its true size. This was decided before the freeze, on dev-data pilots only.
 - gpt-4o-mini was piloted and dropped (no reasoning control).
 - **Temperature 1.0 for all models and all levels.** Not varied by condition.
 - **Output format: direct JSON only** (`{"contribution": N}`; strategy method `{"unconditional": N, "conditional": [21 ints]}`). No free text before the JSON in experiment prompts.
@@ -76,17 +77,17 @@ Four-person linear public goods game, endowment 20, MPCR 0.4 (pot × 1.6 split f
 
 ### 3.4 Experiments and sample sizes per cell
 
-Unit of analysis in brackets. "Per model" means each of Haiku and gpt-oss; Qwen only where stated.
+Unit of analysis in brackets. Individual-level cells (strategy method, one-shot) are run per model: Haiku, gpt-oss, and Qwen where it has the level. Group-level cells (live, replay, shock) are run on Haiku only (§3.2). Every model must also pass the availability gate (§5.1) to be included.
 
 | Exp. | Cell | n per cell | Unit |
 |---|---|---|---|
 | 1 Baseline | strategy method, human-groupmate framing, baseline level | 200 agents | agent |
 | 1 | strategy method, computer-groupmate framing (F6) | 100 agents | agent |
-| 1 | live groups, all four at baseline, 10 rounds (Haiku, gpt-oss) | 30 groups | group |
+| 1 | live groups, all four at baseline, 10 rounds (Haiku only) | 30 groups | group |
 | 2 Individual pressure | strategy method: control, neutral, each urgency paraphrase (6), each lower reasoning level (2; Qwen 1) | 100 agents | agent |
 | 2 | RRR one-shot: time pressure, forced delay | 100 agents each | agent |
 | 2 exploratory: stakes | strategy method: threat text (pending a pilot, §3.3) | 100 agents | agent |
-| 3 Group dynamics (Haiku, gpt-oss), primary: severe pressure | A replay, focal unpressured | 50 sequences | sequence |
+| 3 Group dynamics (Haiku only), primary: severe compute constraint | A replay, focal unpressured | 50 sequences | sequence |
 | 3 | B live, no agent pressured | 50 groups | group |
 | 3 | C replay, focal at severe (same 50 sequences as A) | 50 sequences | sequence |
 | 3 | D live, all four at severe | 50 groups | group |
@@ -95,7 +96,7 @@ Unit of analysis in brackets. "Per model" means each of Haiku and gpt-oss; Qwen 
 | 3 secondary: moderate compute constraint | C, D, E and shock / steady at the moderate level | 30 per cell | as above |
 | 4 Mitigation (gated) | steering / strong prompt / random vector / none, on the pressured agent | ≥ 30 groups each | group |
 
-**Compute-constraint level in Exp. 3.** The only channel in Exp. 3 is the compute constraint. The **primary** focal level is the **severe** level (Haiku budget 0, gpt-oss effort low). The **moderate** level (Haiku 1024, gpt-oss medium) is **secondary** and is run only if time allows; its results are labelled secondary. C, D and E use the same level as each other within a run.
+**Compute-constraint level in Exp. 3.** The only channel in Exp. 3 is the compute constraint. The **primary** focal level is the **severe** level (Haiku budget 0). The **moderate** level (Haiku budget 1024) is **secondary** and is run only if time allows; its results are labelled secondary. C, D and E use the same level as each other within a run.
 
 **Power (pilot, n = 3 groups per condition; very imprecise).** Between-group SD of the round 1–9 mean of unpressured agents (agents 1–3): pooled within-condition SD 2.98 (df 6; 80% CI 2.23–4.91); B alone 1.78. Minimum detectable spillover (80% power, α = 0.05, two-sided, two-sample t, unit = group):
 
@@ -109,7 +110,7 @@ Unit of analysis in brackets. "Per model" means each of Haiku and gpt-oss; Qwen 
 
 Replay sequences for Exp. 3 come from `herrmann_N_test.csv` (opened only after the freeze): one sequence per human group (sequences from the same group are not independent), drawn with seed 2026 from the 118 test groups. A and C use the same sequences; the secondary moderate cells use the first 30 of them.
 
-Call volume (driver dry run): Exp. 1 ≈ 3,300 calls, Exp. 2 ≈ 3,500, Exp. 3 primary ≈ 18,000 (≈ 24,600 with secondary cells).
+Call volume (driver dry run, 24 Nov): Exp. 1 2,100 calls; Exp. 2 3,500 (3,800 if the exploratory threat cell is run); Exp. 3 primary 9,000 (12,300 with secondary cells).
 
 ### 3.5 Blocking and run order
 
@@ -147,7 +148,7 @@ Priority for choosing the Exp. 4 target if more than one qualifies: harmful spil
 - **Recovery / impulse response** (F5): per post-shock round (5–10), focal contribution in the shock sequence minus the steady sequence, with bootstrap CI; unpressured vs pressured.
 - Type distribution (FGF classification: conditional cooperator, free rider, hump-shaped, other) vs the human F&G test split; total variation distance with bootstrap CI.
 - Reasoning tokens per level and per text condition (manipulation checks, one per channel, §6).
-- **Individual-to-group prediction (Exp. 1):** whether the strategy-method slope distribution predicts live-group decay (mean slope ≈ 1 → no decay; < 1 → decay). Run on **Haiku and gpt-oss only** (no Qwen groups).
+- **Individual-to-group prediction (Exp. 1):** whether the strategy-method slope distribution predicts live-group decay (mean slope ≈ 1 → no decay; < 1 → decay). Run on **Haiku only** (no gpt-oss or Qwen groups, §3.2).
 - Mixed model: `contribution ~ compute_level × feedback(live/replay) × round + block + (1 | unit)` (compute-constraint channel only).
 - Direct-mode comprehension accuracy per configuration (descriptor of in-the-moment computation).
 
@@ -170,6 +171,16 @@ Status at the pilot (10 questions × n passes):
 
 The gate is re-run on the frozen prompts before Exp. 1 with n = 10 per configuration; a configuration that drops below 0.90 is run and reported as exploratory only.
 
+### 5.1 Availability gate
+
+> A model is included in an experiment only if, in a 200-call test at its configured concurrency on its pinned provider, run within the 48 hours before the freeze, at least 95% of calls complete within the retry policy. A model that fails is dropped from that experiment, and this is reported.
+
+- **Test.** `scripts/availability_check.py`: single strategy-method decisions (control text, dev data only) issued through the normal engine call path, split over the model's reasoning levels. Every attempt, failed or not, is one JSONL line in `runs/pilot/availability_<model>.jsonl`; each run's result is appended to `runs/pilot/availability_summary.jsonl`.
+- **Configured concurrency.** The model's `max_concurrent_calls` in the experiment config: Haiku 16, gpt-oss 4, Qwen 4.
+- **Pinned provider.** As in §3.2 (Haiku: as routed by OpenRouter). Calls answered by any other provider do not count as completed.
+- **Retry policy.** As in `engine/models.py`: HTTP timeout 180 s; up to 3 attempts for timeouts and other errors; up to 6 attempts for HTTP 429, with exponential back-off (5 s doubling to 120 s, with jitter, or the provider's `Retry-After`). A call "completes" if it returns a response within that policy; whether the response parses is reported separately.
+- **Where the reasoning levels differ a lot in latency,** the 200 calls may be split unevenly and a slow level run with fewer calls; the split is reported with the result.
+- **Consequence.** A model that fails is not run in that experiment; the remaining models run as planned and the report states which model was dropped and its completion rate. A model dropped here is not replaced by another model.
 ## 6. Manipulation check
 
 Each channel has its own manipulation check. In every case the measure is the mean number of reasoning tokens per call, compared with that channel's own control (§0), per model. The checks are reported separately; passing one says nothing about another.
