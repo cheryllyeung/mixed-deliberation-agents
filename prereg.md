@@ -18,7 +18,7 @@ It reaches an agent through three channels. **The channels are reported separate
 |---|---|---|---|---|
 | **Compute constraint** | Reasoning budget (Haiku: token cap) or reasoning effort (gpt-oss: high / medium / low; Qwen: on / off), §3.2 | The same model at its baseline reasoning level, same prompt | Exp. 2, Exp. 3, Exp. 4 | confirmatory |
 | **Textual urgency** | Urgency text in the prompt (`urgency_low_1..3`, `urgency_high_1..3`; one-shot `rrr_time_pressure`), §3.3 | The length-matched `neutral` text (one-shot: `rrr_forced_delay`), same reasoning level | Exp. 2 | confirmatory |
-| **Stakes (threat)** | Threat text in the prompt, §3.3 | The length-matched `neutral` text, same reasoning level | Exp. 2, strategy method only | **exploratory, pending a pilot** |
+| **Stakes (threat)** | Threat text in the prompt (`threat_1..3`), §3.3 | The `neutral` text, same reasoning level | Exp. 2, strategy method only | **exploratory** (piloted 24 Nov) |
 
 Text channels are run at each model's baseline reasoning level, so a text condition never coincides with a compute constraint.
 
@@ -79,7 +79,7 @@ Four-person linear public goods game, endowment 20, MPCR 0.4 (pot × 1.6 split f
 
 `control` (no extra text); `neutral` (length-matched interface note); `urgency_low_1..3`; `urgency_high_1..3`; RRR one-shot `rrr_time_pressure` vs `rrr_forced_delay`. **All three paraphrases at each urgency level are pre-registered and analysed; none is dropped on pilot results.**
 
-**Stakes (threat) condition: exploratory, pending a pilot.** It is used in Exp. 2 only and with the strategy method only (no one-shot, live, replay or shock cells). Its prompt text is not written yet; it will be supplied by Stanley Tsai. Whatever text is supplied must (a) contain none of the leading words (cooperate, defect, fair, selfish, free ride; the prompt test will cover the new file), and (b) leave the payoff structure and the number of rounds exactly as in `prompts/rules.txt`: the threat may not add, remove or re-weight any payoff, and may not change how many rounds are played. The condition is piloted on dev data before it is used; if the text fails (a) or (b), or the configuration fails the comprehension gate (§5), it is not run.
+**Stakes (threat) condition: exploratory.** It is used in Exp. 2 only and with the strategy method only (no one-shot, live, replay or shock cells). Three paraphrases, `threat_1`, `threat_2`, `threat_3`, were supplied by Stanley Tsai and are in `prompts/conditions/` exactly as supplied. They (a) contain none of the leading words (cooperate, defect, fair, selfish, free ride; a test covers every condition file), and (b) leave the payoff structure and the number of rounds exactly as in `prompts/rules.txt`. **The texts were piloted on dev data on 24 Nov 2026** (pilot report §19): on Haiku 8000 (n = 30 per paraphrase, interleaved with a fresh `neutral` batch; comprehension in working mode 1.00 / 1.00 / 0.98) and on gpt-oss effort high via Darkbloom (n = 30 each). They are run on those two models only; Qwen was not piloted with them and has no threat cell. Word counts: `neutral` 27, `threat_1` 26, `threat_2` 33, `threat_3` 33, so `threat_2` and `threat_3` are 6 words longer than `neutral` and are not strictly length-matched to it. The pilot results were seen before the freeze, which is one more reason the channel is exploratory. The cells are flagged `exploratory` in `configs/exp2.yaml` and on every result and call record.
 
 ### 3.4 Experiments and sample sizes per cell
 
@@ -92,7 +92,7 @@ Unit of analysis in brackets. Individual-level cells (strategy method, one-shot)
 | 1 | live groups, all four at baseline, 10 rounds (Haiku only) | 30 groups | group |
 | 2 Individual pressure | strategy method: control, neutral, each urgency paraphrase (6), each lower reasoning level (2; Qwen 1; gpt-oss 1 under its fallback rule b, §3.2) | 100 agents | agent |
 | 2 | RRR one-shot: time pressure, forced delay | 100 agents each | agent |
-| 2 exploratory: stakes | strategy method: threat text (pending a pilot, §3.3) | 100 agents | agent |
+| 2 exploratory: stakes | strategy method: `threat_1..3` (§3.3), Haiku and gpt-oss only | 100 agents | agent |
 | 3 Group dynamics (Haiku only), primary: severe compute constraint | A replay, focal unpressured | 50 sequences | sequence |
 | 3 | B live, no agent pressured | 50 groups | group |
 | 3 | C replay, focal at severe (same 50 sequences as A) | 50 sequences | sequence |
@@ -116,7 +116,7 @@ Unit of analysis in brackets. Individual-level cells (strategy method, one-shot)
 
 Replay sequences for Exp. 3 come from `herrmann_N_test.csv` (opened only after the freeze): one sequence per human group (sequences from the same group are not independent), drawn with seed 2026 from the 118 test groups. A and C use the same sequences; the secondary moderate cells use the first 30 of them.
 
-Call volume (driver dry run, 24 Nov): Exp. 1 2,100 calls; Exp. 2 3,500 (3,800 if the exploratory threat cell is run); Exp. 3 primary 9,000 (12,300 with secondary cells).
+Call volume (driver dry run, 24 Nov): Exp. 1 2,100 calls; Exp. 2 4,100, of which 600 are the exploratory threat cells (4,000 under gpt-oss rule b); Exp. 3 primary 9,000 (12,300 with secondary cells).
 
 ### 3.5 Blocking and run order
 
@@ -157,6 +157,10 @@ Priority for choosing the Exp. 4 target if more than one qualifies: harmful spil
 - **Individual-to-group prediction (Exp. 1):** whether the strategy-method slope distribution predicts live-group decay (mean slope ≈ 1 → no decay; < 1 → decay). Run on **Haiku only** (no gpt-oss or Qwen groups, §3.2).
 - Mixed model: `contribution ~ compute_level × feedback(live/replay) × round + block + (1 | unit)` (compute-constraint channel only).
 - Direct-mode comprehension accuracy per configuration (descriptor of in-the-moment computation).
+
+### 4.4 Reasoning text (exploratory, qualitative only)
+
+Where the provider returns the model's reasoning, it is stored with every call record (`reasoning_text`, with `reasoning_is_summary` = true when the provider returns a summary and not the raw trace). **It is collected for exploratory qualitative analysis only.** It is never put into any prompt, is not seen by any agent, and is not used in any pre-registered outcome, manipulation check, exclusion or gate; those use the parsed answer and the token counts only. Test calls on 24 Nov: Haiku 8000 returns a summary (about 790 words for 2,769 reasoning tokens); gpt-oss high on Darkbloom and Qwen with reasoning on return the raw trace (about 2,950 and 1,600 words). Nothing is returned at Haiku 0 or Qwen off.
 
 ## 5. Comprehension gate
 
@@ -206,7 +210,7 @@ Each channel has its own manipulation check. In every case the measure is the me
 |---|---|---|
 | **Compute constraint** | Mean reasoning tokens ordered baseline > moderate > severe for each model, with non-overlapping 95% CIs. Pilot values (strategy method): Haiku 2445 / 782 / 0; gpt-oss 2977 / 727 / 82; Qwen ~2500 / 0. For a model with two levels (Qwen; gpt-oss under its fallback rule b, pilot 3247 / 699 on Darkbloom) the order is baseline > the one lower level. | That model's compute-constraint results are reported as exploratory. |
 | **Textual urgency** | Mean reasoning tokens under each urgency paraphrase vs the length-matched `neutral` condition at the same reasoning level (difference with 95% bootstrap CI; one-shot: `rrr_time_pressure` vs `rrr_forced_delay`). Pilot (Haiku 8000, n = 10): `neutral` 1775; `urgency_high_1..3` 1226 / 1187 / 1529. | The paraphrase is still analysed (§3.3) and its result is labelled "manipulation not verified". |
-| **Stakes (threat)** | Mean reasoning tokens under the threat text vs the length-matched `neutral` condition at the same reasoning level (difference with 95% bootstrap CI; two-sided, because higher stakes may lengthen deliberation). No pilot values yet. | Reported as it is; the channel is exploratory either way. |
+| **Stakes (threat)** | Mean reasoning tokens under the threat text vs the `neutral` condition at the same reasoning level (difference with 95% bootstrap CI; two-sided, because higher stakes may lengthen deliberation). Pilot, mean reasoning tokens (n = 30 each): Haiku 8000 `neutral` 2173, `threat_1..3` 2068 / 2274 / 1945; gpt-oss high on Darkbloom `neutral` 3960, `threat_1..3` 3635 / 3936 / 2892. | Reported as it is; the channel is exploratory either way. |
 
 ## 7. Failure tests (F1–F6)
 
@@ -259,7 +263,7 @@ Bug fixes that do not change what the model sees or how outcomes are computed ar
 
 ## 12. Open items before the freeze
 
-- **Stakes (threat) text and pilot.** The threat prompt text (from Stanley Tsai) is not in `prompts/` yet and has not been piloted. If it is not supplied, checked against §3.3 (a)–(b) and piloted on dev data before the tag, the stakes channel is not part of the frozen design; adding it afterwards is a deviation (§11) and stays exploratory.
+- **Stakes (threat) channel.** Texts supplied and piloted on 24 Nov (§3.3). Open: whether to keep `threat_2` and `threat_3` although they are 6 words longer than `neutral`, or to add a length-matched control for them. The channel stays exploratory either way.
 
 - **gpt-oss-20b: which of (a), (b), (c).** The ordered provider rule is fixed in §3.2. What remains is to apply it once, from the availability-gate results obtained before the freeze (§5.1), and to record the outcome, (a) DeepInfra bf16, (b) Darkbloom fp8 with two levels, or (c) dropped, in the tag commit.
 

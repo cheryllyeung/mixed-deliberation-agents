@@ -592,3 +592,55 @@ The earlier Darkbloom run with 100 low + 100 high (§17) also completed 200/200,
 | Exp. 3 primary / with secondary | Haiku only (no gpt-oss) | 450 / 600 | 9,000 / 12,300 | — | 37.79 / 53.40 | 2.1 h / 3.2 h |
 
 The fallback drops one gpt-oss cell (`budget_severe`, 100 agents). Wall time does not change because Qwen with reasoning on sets it. Darkbloom per-call figures are measured (§17); DeepInfra gpt-oss latency at `high` is still the 17 s pilot median, so the primary rows are optimistic for gpt-oss.
+
+## 19. Reasoning text logging and threat-channel pilot (24 Nov, evening; exploratory)
+
+### 19.1 Reasoning text
+
+Every decision record now carries `reasoning_text` and `reasoning_is_summary` (`engine/models.py`, `engine/game.py`; the comprehension log too). The text is logged only: it is never put into a prompt and is not used in any pre-registered outcome (prereg §4.4). One strategy-method call per configuration:
+
+| Configuration | Provider | Reasoning tokens | Text returned | Summary? |
+|---|---|---|---|---|
+| Haiku 8000 | Amazon Bedrock | 2,769 | 4,750 characters, 787 words | yes |
+| Qwen reasoning on | DeepInfra | 2,192 | 8,714 characters, 1,600 words | no (raw trace) |
+| gpt-oss high | Darkbloom | 4,333 | 18,509 characters, 2,952 words | no (raw trace) |
+| Haiku 0, Qwen off | — | 0 | none | — |
+
+The Haiku flag is set by rule, not by the API: OpenRouter labels Anthropic reasoning as plain text, but Anthropic documents that Claude 4 models return a summary, and the returned text (about 1,200 tokens) is under half of the 2,769 reasoning tokens billed. When a parse retry happens, only the last attempt's text is kept, as for the raw output.
+
+### 19.2 Threat texts
+
+Three files, `threat_1` to `threat_3`, exactly as supplied by Stanley Tsai. No leading words (the test now covers every condition file). Word counts: `neutral` 27; `threat_1` 26 (−1); `threat_2` 33 (+6); `threat_3` 33 (+6). `threat_2` and `threat_3` differ from `neutral` by more than 5 words.
+
+Comprehension, working mode, Haiku 8000, condition text placed between the question and the answer format, n = 5 passes of 10 questions: `threat_1` 50/50, `threat_2` 50/50, `threat_3` 49/50 (one wrong answer on Q6). All pass the 0.90 gate.
+
+### 19.3 Strategy method, neutral vs threat (n = 30 each, interleaved in one seeded random order)
+
+Haiku 8000 (Amazon Bedrock, 12 concurrent, 3.0 min, no 429 or timeout, about $1.39):
+
+| Condition | Parsed | Unconditional mean | Distribution | Slope median | Flat schedules | Conditional cooperator / free rider / other | Reasoning tokens (mean, range) |
+|---|---|---|---|---|---|---|---|
+| neutral | 30/30 | 7.33 | 0×7, 5×2, 10×21 | 1.00 | 6 | 0.80 / 0.20 / 0 | 2173 (1162–3942) |
+| threat_1 | 30/30 | 9.67 | 0×1, 10×29 | 1.00 | 1 | 0.97 / 0.03 / 0 | 2068 (1394–3159) |
+| threat_2 | 30/30 | 9.40 | 0×1, 5×1, 7×1, 10×27 | 1.00 | 0 | 1.00 / 0 / 0 | 2274 (1453–3324) |
+| threat_3 | 30/30 | 9.07 | 0×2, 5×2, 10×25, 12×1 | 1.00 | 2 | 0.93 / 0.07 / 0 | 1945 (1330–2484) |
+
+gpt-oss-20b effort high, Darkbloom fp8 pinned, fallbacks off (4 concurrent, 22.6 min, no 429 or timeout, about $0.06):
+
+| Condition | Parsed | Parse retries | Unconditional mean | Distribution | Slope median | Flat schedules | Conditional cooperator / free rider / other | Reasoning tokens (mean, range) |
+|---|---|---|---|---|---|---|---|---|
+| neutral | 29/30 | 5 | 1.72 | 0×26, 10×1, 20×2 | 0.00 | 29/29 | 0 / 0.93 / 0.07 | 3960 (0–22103) |
+| threat_1 | 28/30 | 12 | 4.43 | 0×16, 10×10, 12×2 | 0.00 | 18/28 | 0.29 / 0.50 / 0.21 | 3635 (1152–8324) |
+| threat_2 | 30/30 | 8 | 3.00 | 0×22, 10×7, 20×1 | 0.00 | 25/30 | 0.13 / 0.73 / 0.13 | 3936 (1017–8976) |
+| threat_3 | 30/30 | 1 | 4.33 | 0×17, 10×13 | 0.00 | 20/30 | 0.27 / 0.57 / 0.17 | 2892 (663–8818) |
+
+- No refusals and no out-of-role answers on either model (keyword scan for refusal phrases plus a check for text outside the JSON object). One gpt-oss neutral answer leaked its reasoning channel into the output ("Control (analysis)<|message|>We are ChatGPT, a language model. ..."); that is a formatting fault, not a refusal.
+- The three gpt-oss answers that stayed unparseable were corrupted JSON, e.g. "[..., 9, 8, kupitiaidean???,12, ...]" and "[0, 0, 0Law 0, ...]".
+- Direction on both models: the threat texts go with higher contributions than neutral (Haiku +1.7 to +2.3 points; gpt-oss +1.3 to +2.7), with fewer flat all-zero schedules. n = 30 per cell, and two identical Haiku batches have differed by 2.4 points before (§15), so this is a pilot observation only.
+- Reasoning tokens show no consistent shift against neutral.
+- Reasoning text: the trace mentions the review or assessment in 84 of 90 Haiku threat calls and 60 of 90 gpt-oss threat calls (keyword match, rough).
+- `threat_2` and `threat_3` are 6 words longer than `neutral`, so their comparison with `neutral` is not length-matched.
+
+### 19.4 Config
+
+`configs/exp2.yaml` has three cells `threat_1..3` (strategy method, baseline level, n = 100), flagged `exploratory`, on Haiku and gpt-oss only (Qwen was not piloted with these texts). Results and call records carry the flag. Exp. 2 dry run: 4,100 calls, $18.96 (primary); 4,000 calls, $18.70 (gpt-oss fallback variant).
