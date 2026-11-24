@@ -194,7 +194,8 @@ Status on 24 Nov 2026 (dev data; logs in `runs/pilot/availability_*.jsonl`):
 |---|---|---|---|---|---|
 | Haiku 4.5 | as routed (Amazon Bedrock, 200 of 200) | 16 | 200/200 (budget 8000: 100, budget 0: 100) | 0 / 0 | **pass** |
 | Qwen3-14B | DeepInfra (pinned) | 4 | 240/240 (reasoning off: 200, on: 40) | 0 / 0 | **pass** |
-| gpt-oss-20b | DeepInfra bf16 (pinned) | 4 | not run: a single probe call was refused on all 6 attempts (HTTP 429, "rate-limited upstream"), as were 225 attempts earlier the same day | — | **not passed** |
+| gpt-oss-20b, rule (a) | DeepInfra bf16 | 4 | not run: single probe calls at 14:54 and 15:59 were each refused on all 6 attempts (HTTP 429, "rate-limited upstream"), as were 225 attempts earlier the same day | — | **not passed so far** |
+| gpt-oss-20b, rule (b) | Darkbloom fp8 | 4 | 200/200 (effort medium: 100, high: 100); parsed after retries 96/100 and 98/100 | 0 / 0 | **pass** |
 
 For gpt-oss-20b the gate is applied in the order of the provider rule in §3.2: DeepInfra bf16 first; if it has not passed by the freeze, Darkbloom fp8 at effort high and medium; if that has not passed either, gpt-oss is dropped from Exp. 1 and Exp. 2 and this is reported.
 ## 6. Manipulation check

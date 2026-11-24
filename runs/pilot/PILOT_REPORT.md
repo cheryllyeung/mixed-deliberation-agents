@@ -570,3 +570,25 @@ The same monotone pattern (more reasoning, lower contribution) appears on two pr
 (a) DeepInfra bf16 with three levels if it passes the availability gate; (b) otherwise Darkbloom fp8, pinned, fallbacks off, effort high and medium only (low exploratory); (c) otherwise dropped from Exp. 1 and 2. Decided once from the gate results before the freeze and recorded in the tag commit.
 
 `configs/exp1.yaml` and `configs/exp2.yaml` carry a `variants.gpt_oss_fallback` section; `python scripts/run_experiment.py configs/exp2.yaml --variant gpt_oss_fallback` routes gpt-oss to Darkbloom only and drops its severe level, leaving every other model and cell as in the primary design. Results and call records carry `variant`. 55 tests pass.
+
+### Gate runs for gpt-oss (24 Nov)
+
+| Provider | Time | Probe | 200-call gate at 4 calls in flight | Parsed after retries | 429 / timeouts | Latency mean (max) | Result |
+|---|---|---|---|---|---|---|---|
+| DeepInfra bf16 (rule a) | 14:54 | refused, 6 of 6 attempts 429 | not run | — | — | — | not passed |
+| DeepInfra bf16 (rule a) | 15:59 | refused, 6 of 6 attempts 429 | not run | — | — | — | not passed |
+| Darkbloom fp8 (rule b levels) | 16:00–16:24 | — | **200/200 completed** (100 medium + 100 high), 100% Darkbloom | **medium 96/100, high 98/100** | 0 / 0 | medium 8.2 s (32 s); high 36.3 s (279 s) | **pass** |
+
+The earlier Darkbloom run with 100 low + 100 high (§17) also completed 200/200, with low parsed 83/100 and high 99/100. At the two fallback levels the invalid rate after retries is 4% (medium) and 1–2% (high); medium is just under the 5% flag in prereg §8. Reasoning tokens in the gate: medium 746, high 3612. A third DeepInfra attempt is scheduled for about 22:00 the same day.
+
+### Dry run, primary vs fallback gpt-oss design (FakeModel; compressed-time replay, 48 unit workers)
+
+| Experiment | gpt-oss design | Units | Calls | gpt-oss calls / est. USD | Est. USD total | Simulated wall |
+|---|---|---|---|---|---|---|
+| Exp. 1 | primary (DeepInfra, 3 levels) | 930 | 2,100 | 300 / 0.13 | 12.89 | 1.2 h |
+| Exp. 1 | fallback (Darkbloom, 2 levels) | 930 | 2,100 | 300 / 0.08 | 12.83 | 1.1 h |
+| Exp. 2 | primary | 3,500 | 3,500 | 1,200 / 0.46 | 14.86 | 3.8 h |
+| Exp. 2 | fallback | 3,400 | 3,400 | 1,100 / 0.26 | 14.66 | 3.8 h |
+| Exp. 3 primary / with secondary | Haiku only (no gpt-oss) | 450 / 600 | 9,000 / 12,300 | — | 37.79 / 53.40 | 2.1 h / 3.2 h |
+
+The fallback drops one gpt-oss cell (`budget_severe`, 100 agents). Wall time does not change because Qwen with reasoning on sets it. Darkbloom per-call figures are measured (§17); DeepInfra gpt-oss latency at `high` is still the 17 s pilot median, so the primary rows are optimistic for gpt-oss.
