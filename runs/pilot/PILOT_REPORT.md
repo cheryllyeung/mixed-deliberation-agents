@@ -610,7 +610,7 @@ The Haiku flag is set by rule, not by the API: OpenRouter labels Anthropic reaso
 
 ### 19.2 Threat texts
 
-Three files, `threat_1` to `threat_3`, exactly as supplied by Stanley Tsai. No leading words (the test now covers every condition file). Word counts: `neutral` 27; `threat_1` 26 (−1); `threat_2` 33 (+6); `threat_3` 33 (+6). `threat_2` and `threat_3` differ from `neutral` by more than 5 words.
+Three files, `threat_1` to `threat_3`. The stakes channel was proposed by Stanley Tsai; the three paraphrases were drafted for this study by Cheryl Yeung and are in `prompts/conditions/` exactly as piloted. No leading words (the test now covers every condition file). Word counts: `neutral` 27; `threat_1` 26 (−1); `threat_2` 33 (+6); `threat_3` 33 (+6). `threat_2` and `threat_3` differ from `neutral` by more than 5 words.
 
 Comprehension, working mode, Haiku 8000, condition text placed between the question and the answer format, n = 5 passes of 10 questions: `threat_1` 50/50, `threat_2` 50/50, `threat_3` 49/50 (one wrong answer on Q6). All pass the 0.90 gate.
 
@@ -658,14 +658,14 @@ Pinned DeepInfra, neutral and `threat_1..3`, n = 30 each, interleaved in one see
 
 No refusals and no out-of-role answers. Every one of the 120 agents gave 0 unconditionally and an all-zero schedule, with or without a threat text. Qwen with reasoning on sits at the floor, so the threat texts changed nothing that the outcome can show. Its traces mention the review or assessment less often (34 of 90) than Haiku's (84 of 90) or gpt-oss's (60 of 90); the count is a rough keyword match.
 
-The run was clean, so `configs/exp2.yaml` now runs the three threat cells on Qwen as well (reasoning on, its baseline; n = 100; exploratory). Exp. 2 dry run with the threat cells on all three models:
+The run was clean and the Qwen threat cells were first added to `configs/exp2.yaml`, then removed the same evening: with 90 of 90 threat agents at the floor, the cells cannot show anything. The stakes channel runs on Haiku and gpt-oss only; this Qwen pilot null is reported with the results. Exp. 2 dry run with the threat cells on Haiku and gpt-oss:
 
 | gpt-oss design | Calls | Est. USD | Simulated wall |
 |---|---|---|---|
-| primary | 4,400 (900 exploratory) | 19.16 | 5.1 h |
-| fallback variant | 4,300 (900 exploratory) | 18.91 | 5.1 h |
+| primary | 4,100 (600 exploratory) | 18.96 | 3.8 h |
+| fallback variant | 4,000 (600 exploratory) | 18.70 | 4.0 h |
 
-The wall time rises from 3.8 h to 5.1 h because the 300 extra Qwen reasoning-on calls run at 4 concurrent calls and about 52 s each.
+**Note for the 5 December gate (not a pre-registered commitment).** Qwen with reasoning on stays at zero under threat even though 8–15 of 30 traces per paraphrase mention the review or assessment. That makes reasoning-on non-contribution in Qwen a candidate target for Exp. 4: steering compared with a strong prompt and with the threat text.
 
 ### 19.6 Reading of the threat pilot (exploratory)
 

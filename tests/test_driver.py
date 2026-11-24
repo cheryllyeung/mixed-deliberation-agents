@@ -303,7 +303,7 @@ def test_exp2_threat_cells_are_exploratory(tmp_path):
     assert all(c["exploratory"] and c["type"] == "sm" and c["level"] == "baseline" for c in threat)
     assert not any(c.get("exploratory") for c in cfg["cells"] if not c["label"].startswith("threat_"))
     units = [u for u in rx.expand(cfg) if u.label.startswith("threat_")]
-    assert {u.model for u in units} == set(cfg["models"]) and len(units) == 900
+    assert {u.model for u in units} == {"anthropic/claude-haiku-4.5", "openai/gpt-oss-20b"} and len(units) == 600
     # the flag is written on results and on call records
     small = {**cfg, "cells": [{**threat[0], "n": 3, "models": ["anthropic/claude-haiku-4.5"]},
                               {**cfg["cells"][0], "n": 3, "models": ["anthropic/claude-haiku-4.5"]}]}

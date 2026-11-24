@@ -36,10 +36,13 @@ cells:
   - {label: urgency_high_2, type: sm, condition: urgency_high_2, level: baseline, n: 100}
   - {label: urgency_high_3, type: sm, condition: urgency_high_3, level: baseline, n: 100}
   # EXPLORATORY (prereg 0, 3.3): stakes (threat) channel, compared with neutral. Not a confirmatory cell.
-  # All three models; the texts were piloted on each (24 Nov; pilot report 19). Qwen: reasoning on (its baseline).
-  - {label: threat_1, type: sm, condition: threat_1, level: baseline, n: 100, exploratory: true}
-  - {label: threat_2, type: sm, condition: threat_2, level: baseline, n: 100, exploratory: true}
-  - {label: threat_3, type: sm, condition: threat_3, level: baseline, n: 100, exploratory: true}
+  # Haiku and gpt-oss only. Qwen is left out: in its pilot all 90 threat agents gave 0, as under neutral (pilot report 19.5).
+  - {label: threat_1, type: sm, condition: threat_1, level: baseline, n: 100, exploratory: true,
+     models: [anthropic/claude-haiku-4.5, openai/gpt-oss-20b]}
+  - {label: threat_2, type: sm, condition: threat_2, level: baseline, n: 100, exploratory: true,
+     models: [anthropic/claude-haiku-4.5, openai/gpt-oss-20b]}
+  - {label: threat_3, type: sm, condition: threat_3, level: baseline, n: 100, exploratory: true,
+     models: [anthropic/claude-haiku-4.5, openai/gpt-oss-20b]}
   # reasoning pressure; a level the model does not define (Qwen has no "moderate") is skipped
   - {label: budget_moderate, type: sm, condition: control, level: moderate, n: 100}
   - {label: budget_severe,   type: sm, condition: control, level: severe,   n: 100}

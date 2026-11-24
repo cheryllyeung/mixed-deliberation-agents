@@ -105,7 +105,7 @@ Four-person linear public goods game, endowment 20, MPCR 0.4 (pot × 1.6 split f
 
 **Length tolerance.** Every text condition compared with `neutral` (27 words) must be within **6 words** of it. All nine texts meet this: the urgency texts have 21–26 words, `threat_1` 26, `threat_2` and `threat_3` 33. A test enforces the tolerance. The texts are not length-matched more closely than that; the residual difference is listed as a limitation (§13).
 
-**Stakes (threat) condition: exploratory.** It is used in Exp. 2 only and with the strategy method only (no one-shot, live, replay or shock cells). Three paraphrases, `threat_1`, `threat_2`, `threat_3`, were supplied by Stanley Tsai and are in `prompts/conditions/` exactly as supplied. They (a) contain none of the leading words (cooperate, defect, fair, selfish, free ride; a test covers every condition file), and (b) leave the payoff structure and the number of rounds exactly as in `prompts/rules.txt`. **The texts were piloted on dev data on 24 Nov 2026** (pilot report §19): on Haiku 8000 (n = 30 per paraphrase, interleaved with a fresh `neutral` batch; comprehension in working mode 1.00 / 1.00 / 0.98) and on gpt-oss effort high via Darkbloom (n = 30 each). They were also piloted on Qwen with reasoning on (n = 30 each, interleaved; every agent gave 0 in every condition) and are run on all three models at the baseline reasoning level. Word counts: `neutral` 27, `threat_1` 26, `threat_2` 33, `threat_3` 33, so `threat_2` and `threat_3` are 6 words longer than `neutral`; they are kept exactly as piloted, within the length tolerance above. The pilot results were seen before the freeze, which is one more reason the channel is exploratory. The cells are flagged `exploratory` in `configs/exp2.yaml` and on every result and call record.
+**Stakes (threat) condition: exploratory.** It is used in Exp. 2 only and with the strategy method only (no one-shot, live, replay or shock cells). The stakes channel was proposed by Stanley Tsai; the three paraphrases, `threat_1`, `threat_2`, `threat_3`, were drafted for this study by Cheryl Yeung and are in `prompts/conditions/` exactly as piloted. They (a) contain none of the leading words (cooperate, defect, fair, selfish, free ride; a test covers every condition file), and (b) leave the payoff structure and the number of rounds exactly as in `prompts/rules.txt`. **The texts were piloted on dev data on 24 Nov 2026** (pilot report §19): on Haiku 8000 (n = 30 per paraphrase, interleaved with a fresh `neutral` batch; comprehension in working mode 1.00 / 1.00 / 0.98) and on gpt-oss effort high via Darkbloom (n = 30 each). **The channel is run on Haiku and gpt-oss only**, at the baseline reasoning level. Qwen has no threat cell: in its pilot with reasoning on (n = 30 each, interleaved) all 90 threat agents and all 30 `neutral` agents gave 0 with an all-zero schedule, so the texts cannot move its outcome; this pilot null is reported with the results. Word counts: `neutral` 27, `threat_1` 26, `threat_2` 33, `threat_3` 33, so `threat_2` and `threat_3` are 6 words longer than `neutral`; they are kept exactly as piloted, within the length tolerance above. The pilot results were seen before the freeze, which is one more reason the channel is exploratory. The cells are flagged `exploratory` in `configs/exp2.yaml` and on every result and call record.
 
 ### 3.4 Experiments and sample sizes per cell
 
@@ -118,7 +118,7 @@ Unit of analysis in brackets. Individual-level cells (strategy method, one-shot)
 | 1 | live groups, all four at baseline, 10 rounds (Haiku only) | 30 groups | group |
 | 2 Individual pressure | strategy method: control, neutral, each urgency paraphrase (6), each lower reasoning level (2; Qwen 1; gpt-oss 1 under its fallback rule b, §3.2) | 100 agents | agent |
 | 2 | RRR one-shot: time pressure, forced delay | 100 agents each | agent |
-| 2 exploratory: stakes | strategy method: `threat_1..3` (§3.3), all three models | 100 agents | agent |
+| 2 exploratory: stakes | strategy method: `threat_1..3` (§3.3), Haiku and gpt-oss only | 100 agents | agent |
 | 3 Group dynamics (Haiku only), primary: severe compute constraint | A replay, focal unpressured | 50 sequences | sequence |
 | 3 | B live, no agent pressured | 50 groups | group |
 | 3 | C replay, focal at severe (same 50 sequences as A) | 50 sequences | sequence |
@@ -142,7 +142,7 @@ Unit of analysis in brackets. Individual-level cells (strategy method, one-shot)
 
 Replay sequences for Exp. 3 come from `herrmann_N_test.csv` (opened only after the freeze): one sequence per human group (sequences from the same group are not independent), drawn with seed 2026 from the 118 test groups. A and C use the same sequences; the secondary moderate cells use the first 30 of them.
 
-Call volume (driver dry run, 24 Nov): Exp. 1 2,100 calls; Exp. 2 4,400, of which 900 are the exploratory threat cells (4,300 under gpt-oss rule b); Exp. 3 primary 9,000 (12,300 with secondary cells).
+Call volume (driver dry run, 24 Nov): Exp. 1 2,100 calls; Exp. 2 4,100, of which 600 are the exploratory threat cells (4,000 under gpt-oss rule b); Exp. 3 primary 9,000 (12,300 with secondary cells).
 
 ### 3.5 Blocking and run order
 
