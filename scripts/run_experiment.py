@@ -274,6 +274,7 @@ class Runner:
     def run_unit(self, u: Unit) -> dict:
         c, exp = u.cell, self.cfg["experiment"]
         log = BlockLogger(self._log(u.model), block=u.block, unit_id=u.unit_id,
+                          **({"exploratory": True} if u.cell.get("exploratory") else {}),
                           **({"variant": self.cfg["variant"]} if self.cfg.get("variant") else {}))
         run_id = f"{exp}|{u.label}"
         cond = c.get("condition", "control")
@@ -301,6 +302,7 @@ class Runner:
                "k": u.k, "block": u.block, "seed0": u.seed0,
                "levels": {x: c[x] for x in ("level", "focal_level", "others_level") if x in c},
                "condition": cond, "groupmates": c.get("groupmates", "human"), "secondary": bool(c.get("secondary")),
+               "exploratory": bool(c.get("exploratory")),
                "variant": self.cfg.get("variant"), "provider_override": (self.cfg.get("providers") or {}).get(u.model),
                "ts": time.time(), **outcome}
         with self._lock, self.results_path.open("a", encoding="utf-8") as f:

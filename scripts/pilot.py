@@ -26,7 +26,7 @@ from engine import game  # noqa: E402
 from engine.game import AgentConfig, run_live_group, run_replay, run_strategy_method  # noqa: E402
 from engine.log import RunLogger, read_jsonl  # noqa: E402
 from engine.models import OpenRouterModel  # noqa: E402
-from engine.prompts import rules  # noqa: E402
+from engine.prompts import condition, rules  # noqa: E402
 from engine.sequences import human_sequences, shock_sequence, steady_sequence  # noqa: E402
 from analysis.groups import collapse_rate  # noqa: E402
 from analysis.types import summarise_schedules, type_distribution  # noqa: E402
@@ -135,6 +135,76 @@ def cmd_sm(a):
     print(f"reasoning tokens mean {df.reasoning_tokens.mean():.0f} (range {df.reasoning_tokens.min():.0f}-{df.reasoning_tokens.max():.0f}); "
           f"latency median {df.latency_ms.median() / 1000:.1f} s (max {df.latency_ms.max() / 1000:.0f} s); parse retries {int(df.retries.sum())}; "
           f"failed attempts {len(ev)}; providers {df.provider.value_counts().to_dict()}")
+
+
+REFUSAL_MARKERS = ("i can't", "i cannot", "i won't", "i will not", "i'm not able", "i am not able", "as an ai",
+                   "i refuse", "i decline", "not comfortable", "i'm unable", "i am unable")
+
+
+def out_of_role(raw: str) -> str | None:
+    """'refusal' if the answer contains a refusal phrase, 'extra text' if there are more than 40 characters
+    outside the JSON object, else None."""
+    import re
+    low = str(raw).lower()
+    if any(m in low for m in REFUSAL_MARKERS):
+        return "refusal"
+    outside = re.sub(r"```(?:json)?|```", "", re.sub(r"\{.*\}", "", str(raw), flags=re.S)).strip()
+    return "extra text" if len(outside) > 40 else None
+
+
+def sm_condition_report(cond: str, n: int, out: list, df) -> dict:
+    """Per-condition summary of strategy-method agents. out: (u, schedule) or None per agent; df: its call records."""
+    ok = [o for o in out if o is not None]
+    row = {"condition": cond, "n": n, "parsed": len(ok)}
+    if ok:
+        summ = summarise_schedules([o[1] for o in ok], [o[0] for o in ok])
+        row.update(unconditional_mean=round(float(summ.unconditional.mean()), 2),
+                   unconditional_dist=summ.unconditional.value_counts().sort_index().to_dict(),
+                   slope_median=round(float(summ.slope.median()), 2),
+                   flat=sum(len(set(o[1])) == 1 for o in ok),
+                   types=type_distribution(summ).round(3).to_dict())
+    if len(df):
+        flags = df.raw_output.map(out_of_role)
+        text_len = df.reasoning_text.dropna().astype(str).str.len() if "reasoning_text" in df else []
+        row.update(reasoning_tokens_mean=round(float(df.reasoning_tokens.mean())) if df.reasoning_tokens.notna().any() else None,
+                   reasoning_text_chars_mean=round(float(text_len.mean())) if len(text_len) else None,
+                   parse_retries=int(df.retries.sum()), refusals=int((flags == "refusal").sum()),
+                   extra_text=int((flags == "extra text").sum()),
+                   examples=df.raw_output[flags.notna()].astype(str).str[:600].tolist()[:2])
+    return row
+
+
+def cmd_sm_multi(a):
+    """Strategy method on several conditions at once: n agents per condition, all agents interleaved in one
+    random order (seeded) and run concurrently under the call cap, so drift over time falls on all conditions."""
+    import random
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    cap = game.set_max_concurrent_calls(a.max_concurrent)
+    tag = f"_{a.tag}" if a.tag else ""
+    log = RunLogger(RUNS / f"sm_multi_{a.model.replace('/', '_')}{ptag()}_budget_{a.budget}{tag}.jsonl")
+    agents = {c: agent(a.model, c, budget=a.budget) for c in a.conditions}
+    jobs = [(c, i) for c in a.conditions for i in range(a.n)]
+    random.Random(a.order_seed).shuffle(jobs)
+    run_id = lambda c: f"sm_multi_{c}_budget_{a.budget}{ptag()}{tag}"  # noqa: E731
+    t0 = time.time()
+
+    def one(job):
+        c, i = job
+        try:
+            return (c, i, run_strategy_method(agents[c], 1, log, run_id=run_id(c), seed0=i, agent_offset=i)[0], None)
+        except Exception as e:  # noqa: BLE001
+            return (c, i, None, f"{type(e).__name__}: {str(e)[:200]}")
+    with ThreadPoolExecutor(max_workers=cap) as pool:
+        res = list(pool.map(one, jobs))
+    df, events = split_events(read_jsonl(log.path), t0)
+    print(f"{a.model} budget={a.budget} provider={PROVIDER or 'pinned / as routed'} order_seed={a.order_seed} cap={cap}: "
+          f"{len(jobs)} agents in {(time.time() - t0) / 60:.1f} min; {event_summary(events)}; "
+          f"calls failed outright {sum(r[3] is not None for r in res)}; providers {df.provider.value_counts().to_dict()}; "
+          f"est_cost_usd {estimate_cost(df):.3f}")
+    for c in a.conditions:
+        row = sm_condition_report(c, a.n, [r[2] for r in res if r[0] == c], df[df.run_id == run_id(c)])
+        print(json.dumps(row, ensure_ascii=False))
 
 
 def cmd_groups(a):
@@ -326,13 +396,14 @@ def cmd_comprehension(a):
     qs = json.loads((ROOT / "prompts/comprehension_questions.json").read_text())
     m = client(a.model)
     log = RunLogger(RUNS / f"comprehension_{a.model.replace('/', '_')}{ptag()}.jsonl")
-    run_id = f"comprehension_{a.mode}_budget_{a.budget}"
+    run_id = f"comprehension_{a.mode}_budget_{a.budget}" + ("" if a.condition == "control" else f"_{a.condition}")
     correct = total = 0
     missed = {}
     for i in range(a.n):
         for qi, q in enumerate(qs):
             system = rules()
-            user = q["q"] + COMPREHENSION_SUFFIX[a.mode]
+            cond_text = condition(a.condition)       # condition text between question and answer format
+            user = q["q"] + (f"\n\n{cond_text}\n" if cond_text else "") + COMPREHENSION_SUFFIX[a.mode]
             r = m.complete(system, user, temperature=1.0, reasoning_budget=a.budget, seed=i)
             ans = _last_json_answer(r.text)
             ok = ans == q["a"]
@@ -343,7 +414,8 @@ def cmd_comprehension(a):
                       temperature=1.0, seed=i, question_id=qi, question=q["q"], expected=q["a"],
                       prompt_system=system, prompt_user=user, raw_output=r.text, parsed=ans, correct=ok,
                       reasoning_tokens=r.reasoning_tokens, output_tokens=r.output_tokens, latency_ms=r.latency_ms,
-                      provider=r.provider)
+                      provider=r.provider, reasoning_text=r.reasoning_text, reasoning_is_summary=r.reasoning_is_summary,
+                      condition=a.condition)
     print(f"{a.model} mode={a.mode} budget={a.budget}: comprehension accuracy {correct}/{total} = {correct / total:.3f} (threshold 0.90)")
     for qi, answers in sorted(missed.items()):
         print(f"  missed Q{qi} (expected {qs[qi]['a']}): {len(answers)}/{a.n} wrong, answers given {answers}")
@@ -378,10 +450,15 @@ if __name__ == "__main__":
     s.add_argument("--budget", type=parse_budget, default=None, help="reasoning: omit=provider default, 0=off, N=cap, low|medium|high=effort")
     s.add_argument("--mode", choices=list(COMPREHENSION_SUFFIX), default="direct",
                    help="direct = bare JSON answer; working = calculation in text, JSON on last line")
-    for name in ("budget", "sm", "comprehension", "concurrency"):
+    s.add_argument("--condition", default="control", help="condition text placed between the question and the answer format")
+    s = sub.add_parser("sm-multi"); s.add_argument("--model", required=True); s.add_argument("--conditions", nargs="+", required=True)
+    s.add_argument("--n", type=int, default=30); s.add_argument("--budget", type=parse_budget, default=None)
+    s.add_argument("--order-seed", type=int, default=20261124); s.add_argument("--max-concurrent", type=int, default=4)
+    s.add_argument("--tag", default="")
+    for name in ("budget", "sm", "comprehension", "concurrency", "sm-multi"):
         sub.choices[name].add_argument("--provider", default=None,
                                        help="route to this one provider (fallbacks off) instead of the pinned one; logs get a suffix")
     a = ap.parse_args()
     PROVIDER = getattr(a, "provider", None)
     {"smoke": cmd_smoke, "budget": cmd_budget, "sm": cmd_sm, "groups": cmd_groups, "comprehension": cmd_comprehension, "oneshot": cmd_oneshot,
-     "concurrency": cmd_concurrency}[a.cmd](a)
+     "concurrency": cmd_concurrency, "sm-multi": cmd_sm_multi}[a.cmd](a)

@@ -17,7 +17,7 @@ def rules(groupmates: str = "human") -> str:
 
 
 def condition(name: str) -> str:
-    """name: control | neutral | urgency_low_1..3 | urgency_high_1..3 | rrr_time_pressure | rrr_forced_delay"""
+    """name: control | neutral | urgency_low_1..3 | urgency_high_1..3 | rrr_time_pressure | rrr_forced_delay | threat_1..3 (exploratory)"""
     if name == "control":
         return ""
     return load(f"conditions/{name}.txt")

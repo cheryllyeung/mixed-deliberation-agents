@@ -294,3 +294,22 @@ def test_gpt_oss_fallback_variant_is_one_flag(tmp_path):
     assert len(res) == 3 and all(r["variant"] == "gpt_oss_fallback" and r["provider_override"] == ["Darkbloom"] for r in res)
     assert all(c["variant"] == "gpt_oss_fallback" for c in calls)
 
+
+
+def test_exp2_threat_cells_are_exploratory(tmp_path):
+    cfg = rx.load_config(ROOT / "configs/exp2.yaml")
+    threat = [c for c in cfg["cells"] if c["label"].startswith("threat_")]
+    assert [c["condition"] for c in threat] == ["threat_1", "threat_2", "threat_3"]
+    assert all(c["exploratory"] and c["type"] == "sm" and c["level"] == "baseline" for c in threat)
+    assert not any(c.get("exploratory") for c in cfg["cells"] if not c["label"].startswith("threat_"))
+    units = [u for u in rx.expand(cfg) if u.label.startswith("threat_")]
+    assert {u.model for u in units} == {"anthropic/claude-haiku-4.5", "openai/gpt-oss-20b"} and len(units) == 600
+    # the flag is written on results and on call records
+    small = {**cfg, "cells": [{**threat[0], "n": 3, "models": ["anthropic/claude-haiku-4.5"]},
+                              {**cfg["cells"][0], "n": 3, "models": ["anthropic/claude-haiku-4.5"]}]}
+    r = rx.Runner(small, tmp_path, lambda m: FakeModel(), workers=2, dry_run=True)
+    r.run(rx.expand(small))
+    res = [json.loads(x) for x in (tmp_path / "results.jsonl").read_text().splitlines()]
+    assert {x["label"]: x["exploratory"] for x in res} == {"threat_1": True, "control": False}
+    calls = [json.loads(x) for x in next(tmp_path.glob("calls_*.jsonl")).read_text().splitlines()]
+    assert all(bool(c.get("exploratory")) == (c["condition"] == "threat_1") for c in calls)
