@@ -24,13 +24,14 @@ setting where cooperation and free riding are well measured in humans.
 ```
 engine/      game loops, payoff, parsing, OpenRouter client, prompts, replay sequences, JSONL logging
 prompts/     rules, strategy method, condition texts, output formats, comprehension questions
-analysis/    type classification, group outcomes (spillover, amplification, impulse response, collapse)
+analysis/    type classification, Exp. 2 pressure effects, group outcomes (spillover, amplification,
+             impulse response, collapse)
 scripts/     data preparation, pilot runner, experiment driver
 configs/     one YAML per experiment
 data/splits/ dev / test splits and manifest (raw data are not in the repository)
 runs/pilot/  pilot logs, figures and PILOT_REPORT.md
 tests/       pytest suite
-prereg.md    pre-registration (draft until the freeze)
+prereg.md    pre-registration (binding from the v1.0-frozen tag)
 ```
 
 Rules for changing anything in this repository are in [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -111,15 +112,17 @@ time-pressure effect in that sample is −0.80 pp (ITT) and +8.66 pp (compliant 
 −0.37 pp is a lab-weighted meta-analytic estimate. Without the age rule (all ages, N = 3669) the pooled
 figures are −0.74 pp and +8.72 pp; these are not used.
 
-`*_test.csv` files are not opened before `git tag v1.0-frozen` (27 Nov 2026). Pilots and tuning use
+`*_test.csv` files are not opened before `git tag v1.0-frozen`. Pilots and tuning use
 the dev splits only.
 
 ## Status
 
 - Pilots complete (14–15 and 24 Nov 2026, dev data only). See `runs/pilot/PILOT_REPORT.md`.
-- `prereg.md` is a draft; it is frozen with the `v1.0-frozen` tag on 27 Nov 2026.
-- Main runs (Exp. 1–3) start after the freeze. Exp. 4 (activation steering on a local Qwen3-14B) is
-  gated on the Exp. 1–3 results.
+- `prereg.md` is binding from the `v1.0-frozen` tag, made no later than 26 Nov 2026, 15:00 (UTC+8)
+  unless the availability gate is re-run.
+- Main runs (Exp. 1–3) start after the freeze. Exp. 4 (mitigation by activation steering on a local
+  Qwen3-14B) is gated on the Exp. 1–3 results and is pre-registered separately in an addendum
+  (`prereg_exp4.md`, tag `v1.1-exp4`) before any of its data are collected; see `prereg.md` §10.
 
 ## Pilot findings
 
