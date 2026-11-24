@@ -89,6 +89,7 @@ Four-person linear public goods game, endowment 20, MPCR 0.4 (pot × 1.6 split f
 - Qwen3-14B supports reasoning on/off only (token caps and effort are ignored by the provider; pilot §3). It is used in **Exp. 1 and Exp. 2 (individual level) and Exp. 4 only. No Qwen group runs.** The local model in Exp. 4 is the same Qwen3-**14B** checkpoint.
 - gpt-oss-20b cannot disable reasoning; its severe level is `low` (~80 reasoning tokens in the pilot).
 - **Provider rule for gpt-oss-20b (ordered).**
+  - **Outcome (24 Nov): rule (b).** (a) failed the gate; (b) passed (§5.1, §12).
   - **(a) Primary: DeepInfra bf16**, three levels (effort high = baseline, medium = moderate, low = severe). Used if it passes the availability gate (§5.1).
   - **(b) Fallback, only if (a) fails the gate: Darkbloom fp8**, pinned to that one provider with fallbacks off, **two levels only**: effort high = baseline and effort medium as the pressure level. Effort low on Darkbloom is **excluded from confirmatory analysis**, because 17–23% of its pilot answers were unparseable after retries (pilot §17); it may be run as exploratory, with its parse rate reported. Darkbloom must itself pass the availability gate at these two levels. If the fallback is used, the DeepInfra bf16 pilot results for gpt-oss are labelled exploratory. In the experiment driver the fallback is the config variant `gpt_oss_fallback` (`--variant gpt_oss_fallback`).
   - **(c) If (b) also fails the gate,** gpt-oss-20b is dropped from Exp. 1 and Exp. 2, and this is reported.
@@ -224,7 +225,7 @@ Status on 24 Nov 2026 (dev data; logs in `runs/pilot/availability_*.jsonl`):
 |---|---|---|---|---|---|
 | Haiku 4.5 | as routed (Amazon Bedrock, 200 of 200) | 16 | 200/200 (budget 8000: 100, budget 0: 100) | 0 / 0 | **pass** |
 | Qwen3-14B | DeepInfra (pinned) | 4 | 240/240 (reasoning off: 200, on: 40) | 0 / 0 | **pass** |
-| gpt-oss-20b, rule (a) | DeepInfra bf16 | 4 | not run: single probe calls at 14:54 and 15:59 were each refused on all 6 attempts (HTTP 429, "rate-limited upstream"), as were 225 attempts earlier the same day | — | **not passed so far** |
+| gpt-oss-20b, rule (a) | DeepInfra bf16 | 4 | not run: single probe calls at 14:54, 15:59 and 22:26 on 24 Nov were each refused on all 6 attempts (HTTP 429, "rate-limited upstream"), as were 225 attempts earlier the same day | — | **not passed** |
 | gpt-oss-20b, rule (b) | Darkbloom fp8 | 4 | 200/200 (effort medium: 100, high: 100); parsed after retries 96/100 and 98/100 | 0 / 0 | **pass** |
 
 For gpt-oss-20b the gate is applied in the order of the provider rule in §3.2: DeepInfra bf16 first; if it has not passed by the freeze, Darkbloom fp8 at effort high and medium; if that has not passed either, gpt-oss is dropped from Exp. 1 and Exp. 2 and this is reported.
@@ -291,7 +292,7 @@ Bug fixes that do not change what the model sees or how outcomes are computed ar
 
 - **Stakes (threat) channel: closed.** The texts are kept exactly as piloted on 24 Nov; the length tolerance against `neutral` is 6 words (§3.3). The channel is exploratory.
 
-- **gpt-oss-20b: which of (a), (b), (c).** The ordered provider rule is fixed in §3.2. What remains is to apply it once, from the availability-gate results obtained before the freeze (§5.1), and to record the outcome, (a) DeepInfra bf16, (b) Darkbloom fp8 with two levels, or (c) dropped, in the tag commit.
+- **gpt-oss-20b: rule (b) applies.** DeepInfra bf16 did not pass the availability gate on 24 Nov (three probes at different times all refused, §5.1), and Darkbloom fp8 passed it at effort medium and high. gpt-oss-20b is therefore run on Darkbloom fp8, pinned, fallbacks off, at two levels (high = baseline, medium = pressure level), with the driver flag `--variant gpt_oss_fallback` on Exp. 1 and Exp. 2. The DeepInfra bf16 pilot results for gpt-oss are exploratory. This outcome is to be recorded in the tag commit; it is not re-opened if DeepInfra becomes available later.
 
 Remaining step otherwise: re-run the comprehension gate on the frozen prompts (§5), then tag.
 

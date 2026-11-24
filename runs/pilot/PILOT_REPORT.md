@@ -577,9 +577,10 @@ The same monotone pattern (more reasoning, lower contribution) appears on two pr
 |---|---|---|---|---|---|---|---|
 | DeepInfra bf16 (rule a) | 14:54 | refused, 6 of 6 attempts 429 | not run | — | — | — | not passed |
 | DeepInfra bf16 (rule a) | 15:59 | refused, 6 of 6 attempts 429 | not run | — | — | — | not passed |
+| DeepInfra bf16 (rule a) | 22:26 | refused, 6 of 6 attempts 429 | not run | — | — | — | not passed |
 | Darkbloom fp8 (rule b levels) | 16:00–16:24 | — | **200/200 completed** (100 medium + 100 high), 100% Darkbloom | **medium 96/100, high 98/100** | 0 / 0 | medium 8.2 s (32 s); high 36.3 s (279 s) | **pass** |
 
-The earlier Darkbloom run with 100 low + 100 high (§17) also completed 200/200, with low parsed 83/100 and high 99/100. At the two fallback levels the invalid rate after retries is 4% (medium) and 1–2% (high); medium is just under the 5% flag in prereg §8. Reasoning tokens in the gate: medium 746, high 3612. A third DeepInfra attempt is scheduled for about 22:00 the same day.
+The earlier Darkbloom run with 100 low + 100 high (§17) also completed 200/200, with low parsed 83/100 and high 99/100. At the two fallback levels the invalid rate after retries is 4% (medium) and 1–2% (high); medium is just under the 5% flag in prereg §8. Reasoning tokens in the gate: medium 746, high 3612. The third DeepInfra attempt, at 22:26, was refused like the first two, so the 200-call gate was never run on DeepInfra.
 
 ### Dry run, primary vs fallback gpt-oss design (FakeModel; compressed-time replay, 48 unit workers)
 
@@ -673,3 +674,11 @@ The run was clean and the Qwen threat cells were first added to `configs/exp2.ya
 - This differs from textual urgency, which in the pilot shortened reasoning (Haiku 8000: `neutral` 1775 tokens, `urgency_high_1..3` 1226 / 1187 / 1529) without a consistent change in contributions.
 - On Qwen with reasoning on, contributions were 0 in every condition (§19.5), so the rise is seen on two of the three models.
 - Conditions were interleaved in one seeded random order within each model; n = 30 per cell; all of this is exploratory. Two identical Haiku batches have differed by 2.4 points (§15), which is as large as the differences here.
+
+## 20. gpt-oss provider rule applied (24 Nov, 22:30)
+
+DeepInfra bf16 was probed three times on 24 Nov (14:54, 15:59, 22:26). Each single call was refused on all 6 attempts with HTTP 429 ("rate-limited upstream"), so the 200-call gate could not be run there. Darkbloom fp8 passed the gate at effort medium and high (200/200). By the ordered rule in prereg §3.2 the outcome is **(b)**: gpt-oss-20b runs on Darkbloom fp8, pinned, fallbacks off, at two levels (high = baseline, medium = pressure level), through `--variant gpt_oss_fallback` in Exp. 1 and Exp. 2.
+
+**All gpt-oss results obtained on DeepInfra bf16 in this report are exploratory** (the budget, comprehension and strategy-method runs of §14, and the failed group pilot of §16). The Darkbloom runs of §17–§19 are the pilot basis for the gpt-oss design.
+
+`PINNED_PROVIDERS` in `engine/models.py` still lists DeepInfra for gpt-oss; the variant flag overrides it per run. Nothing is tagged.
