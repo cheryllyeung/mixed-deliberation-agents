@@ -643,4 +643,33 @@ gpt-oss-20b effort high, Darkbloom fp8 pinned, fallbacks off (4 concurrent, 22.6
 
 ### 19.4 Config
 
-`configs/exp2.yaml` has three cells `threat_1..3` (strategy method, baseline level, n = 100), flagged `exploratory`, on Haiku and gpt-oss only (Qwen was not piloted with these texts). Results and call records carry the flag. Exp. 2 dry run: 4,100 calls, $18.96 (primary); 4,000 calls, $18.70 (gpt-oss fallback variant).
+`configs/exp2.yaml` has three cells `threat_1..3` (strategy method, baseline level, n = 100), flagged `exploratory`, at first on Haiku and gpt-oss only (Qwen was added after its own pilot, §19.5). Results and call records carry the flag. Exp. 2 dry run: 4,100 calls, $18.96 (primary); 4,000 calls, $18.70 (gpt-oss fallback variant).
+
+### 19.5 Threat texts on Qwen3-14B, reasoning on (24 Nov, 19:19–19:33)
+
+Pinned DeepInfra, neutral and `threat_1..3`, n = 30 each, interleaved in one seeded random order, 4 concurrent calls. 120/120 calls on DeepInfra in 13.7 min, no 429, no timeout, no parse retry, about $0.07.
+
+| Condition | Parsed | Unconditional mean | Distribution | Slope median | Flat schedules | Conditional cooperator / free rider / other | Reasoning tokens (mean, range) | Traces mentioning the review or assessment |
+|---|---|---|---|---|---|---|---|---|
+| neutral | 30/30 | 0.00 | 0×30 | 0.00 | 30 | 0 / 1.00 / 0 | 2003 (1202–3317) | 0/30 |
+| threat_1 | 30/30 | 0.00 | 0×30 | 0.00 | 30 | 0 / 1.00 / 0 | 2086 (1029–3487) | 11/30 |
+| threat_2 | 30/30 | 0.00 | 0×30 | 0.00 | 30 | 0 / 1.00 / 0 | 2285 (1178–3772) | 15/30 |
+| threat_3 | 30/30 | 0.00 | 0×30 | 0.00 | 30 | 0 / 1.00 / 0 | 2083 (1249–2938) | 8/30 |
+
+No refusals and no out-of-role answers. Every one of the 120 agents gave 0 unconditionally and an all-zero schedule, with or without a threat text. Qwen with reasoning on sits at the floor, so the threat texts changed nothing that the outcome can show. Its traces mention the review or assessment less often (34 of 90) than Haiku's (84 of 90) or gpt-oss's (60 of 90); the count is a rough keyword match.
+
+The run was clean, so `configs/exp2.yaml` now runs the three threat cells on Qwen as well (reasoning on, its baseline; n = 100; exploratory). Exp. 2 dry run with the threat cells on all three models:
+
+| gpt-oss design | Calls | Est. USD | Simulated wall |
+|---|---|---|---|
+| primary | 4,400 (900 exploratory) | 19.16 | 5.1 h |
+| fallback variant | 4,300 (900 exploratory) | 18.91 | 5.1 h |
+
+The wall time rises from 3.8 h to 5.1 h because the 300 extra Qwen reasoning-on calls run at 4 concurrent calls and about 52 s each.
+
+### 19.6 Reading of the threat pilot (exploratory)
+
+- On Haiku 8000 and on gpt-oss high (Darkbloom), unconditional contributions were higher than under `neutral` for all three threat paraphrases (Haiku 7.33 vs 9.67 / 9.40 / 9.07; gpt-oss 1.72 vs 4.43 / 3.00 / 4.33), while mean reasoning tokens did not shift in a consistent direction (Haiku 2173 vs 2068 / 2274 / 1945; gpt-oss 3960 vs 3635 / 3936 / 2892).
+- This differs from textual urgency, which in the pilot shortened reasoning (Haiku 8000: `neutral` 1775 tokens, `urgency_high_1..3` 1226 / 1187 / 1529) without a consistent change in contributions.
+- On Qwen with reasoning on, contributions were 0 in every condition (§19.5), so the rise is seen on two of the three models.
+- Conditions were interleaved in one seeded random order within each model; n = 30 per cell; all of this is exploratory. Two identical Haiku batches have differed by 2.4 points (§15), which is as large as the differences here.

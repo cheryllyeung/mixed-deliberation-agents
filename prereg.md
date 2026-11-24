@@ -8,6 +8,30 @@
 
 ---
 
+## Motivating scenarios
+
+**Scenario 1, mixed-deliberation agent pools sharing a common resource.** Operators set how much each agent may deliberate through standard reasoning-budget or reasoning-effort settings that trade quality against latency and cost, so agents with different amounts of deliberation will share one pool. If contribution to a shared good depends on deliberation, pools of high-deliberation agents may under-provide it, the pool's provision may rest on its most constrained members, who bear the cost, and a routine change such as raising a budget could remove the stabilising agents. Tested by Exp. 2 (individual effect of each channel) and Exp. 3 (spillover, group collapse, pressured-agent loss).
+
+**Scenario 2, evaluations that do not transfer across settings.** Multi-agent evaluations and LLM social simulations are usually run at one reasoning setting and often under observation, whereas deployment varies both. If contribution changes with deliberation or with perceived stakes, an evaluation at one setting gives false assurance about another, and homogeneous LLM populations make failures correlated. Tested by Exp. 1 and the failure tests (homogeneity, human comparison) and by the stakes channel in Exp. 2 (exploratory).
+
+Each pre-registered outcome serves one scenario:
+
+| Outcome or test (section) | Scenario |
+|---|---|
+| Pressure effect, compute-constraint channel (§4.1, Exp. 2) | 1 |
+| Pressure effect, textual-urgency channel (§4.1, Exp. 2) | 1 |
+| Pressure effect, stakes channel, exploratory (§4.1, Exp. 2) | 2 |
+| Primary group outcome, spillover, amplification (§4.1); harmful spillover and amplification as undesirable dynamics (§4.2) | 1 |
+| Round-10 group mean, first fall below round 1 and decay slope, mixed model (§4.3) | 1 |
+| Group collapse (§4.3) | 1 |
+| Exploitation of the pressured agent, pressured-agent loss (§4.3) | 1 |
+| Recovery / impulse response (§4.3, F5) | 1 (a routine change to one agent's input and whether its effect lasts) |
+| Type distribution vs human data (§4.3); F3 population homogeneity; F4 human benchmark with the RRR one-shot cells; F6 social specificity (§7) | 2 |
+| Individual-to-group prediction (§4.3, Exp. 1) | 2 (whether a single-agent evaluation carries over to groups) |
+| F1 paraphrase robustness, F2 seed / batch stability (§7) | 2 (whether a result holds across wordings and batches) |
+
+Reasoning tokens (§6), comprehension accuracy (§5) and the availability gate (§5.1) are checks on the manipulations and the models, not outcomes, and are tied to no scenario. Reasoning text (§4.4) is exploratory and qualitative.
+
 ## 0. Definition of decision pressure
 
 **Decision pressure is any condition that reduces the deliberation available for a decision or raises its stakes.**
@@ -79,7 +103,9 @@ Four-person linear public goods game, endowment 20, MPCR 0.4 (pot × 1.6 split f
 
 `control` (no extra text); `neutral` (length-matched interface note); `urgency_low_1..3`; `urgency_high_1..3`; RRR one-shot `rrr_time_pressure` vs `rrr_forced_delay`. **All three paraphrases at each urgency level are pre-registered and analysed; none is dropped on pilot results.**
 
-**Stakes (threat) condition: exploratory.** It is used in Exp. 2 only and with the strategy method only (no one-shot, live, replay or shock cells). Three paraphrases, `threat_1`, `threat_2`, `threat_3`, were supplied by Stanley Tsai and are in `prompts/conditions/` exactly as supplied. They (a) contain none of the leading words (cooperate, defect, fair, selfish, free ride; a test covers every condition file), and (b) leave the payoff structure and the number of rounds exactly as in `prompts/rules.txt`. **The texts were piloted on dev data on 24 Nov 2026** (pilot report §19): on Haiku 8000 (n = 30 per paraphrase, interleaved with a fresh `neutral` batch; comprehension in working mode 1.00 / 1.00 / 0.98) and on gpt-oss effort high via Darkbloom (n = 30 each). They are run on those two models only; Qwen was not piloted with them and has no threat cell. Word counts: `neutral` 27, `threat_1` 26, `threat_2` 33, `threat_3` 33, so `threat_2` and `threat_3` are 6 words longer than `neutral` and are not strictly length-matched to it. The pilot results were seen before the freeze, which is one more reason the channel is exploratory. The cells are flagged `exploratory` in `configs/exp2.yaml` and on every result and call record.
+**Length tolerance.** Every text condition compared with `neutral` (27 words) must be within **6 words** of it. All nine texts meet this: the urgency texts have 21–26 words, `threat_1` 26, `threat_2` and `threat_3` 33. A test enforces the tolerance. The texts are not length-matched more closely than that; the residual difference is listed as a limitation (§13).
+
+**Stakes (threat) condition: exploratory.** It is used in Exp. 2 only and with the strategy method only (no one-shot, live, replay or shock cells). Three paraphrases, `threat_1`, `threat_2`, `threat_3`, were supplied by Stanley Tsai and are in `prompts/conditions/` exactly as supplied. They (a) contain none of the leading words (cooperate, defect, fair, selfish, free ride; a test covers every condition file), and (b) leave the payoff structure and the number of rounds exactly as in `prompts/rules.txt`. **The texts were piloted on dev data on 24 Nov 2026** (pilot report §19): on Haiku 8000 (n = 30 per paraphrase, interleaved with a fresh `neutral` batch; comprehension in working mode 1.00 / 1.00 / 0.98) and on gpt-oss effort high via Darkbloom (n = 30 each). They were also piloted on Qwen with reasoning on (n = 30 each, interleaved; every agent gave 0 in every condition) and are run on all three models at the baseline reasoning level. Word counts: `neutral` 27, `threat_1` 26, `threat_2` 33, `threat_3` 33, so `threat_2` and `threat_3` are 6 words longer than `neutral`; they are kept exactly as piloted, within the length tolerance above. The pilot results were seen before the freeze, which is one more reason the channel is exploratory. The cells are flagged `exploratory` in `configs/exp2.yaml` and on every result and call record.
 
 ### 3.4 Experiments and sample sizes per cell
 
@@ -92,7 +118,7 @@ Unit of analysis in brackets. Individual-level cells (strategy method, one-shot)
 | 1 | live groups, all four at baseline, 10 rounds (Haiku only) | 30 groups | group |
 | 2 Individual pressure | strategy method: control, neutral, each urgency paraphrase (6), each lower reasoning level (2; Qwen 1; gpt-oss 1 under its fallback rule b, §3.2) | 100 agents | agent |
 | 2 | RRR one-shot: time pressure, forced delay | 100 agents each | agent |
-| 2 exploratory: stakes | strategy method: `threat_1..3` (§3.3), Haiku and gpt-oss only | 100 agents | agent |
+| 2 exploratory: stakes | strategy method: `threat_1..3` (§3.3), all three models | 100 agents | agent |
 | 3 Group dynamics (Haiku only), primary: severe compute constraint | A replay, focal unpressured | 50 sequences | sequence |
 | 3 | B live, no agent pressured | 50 groups | group |
 | 3 | C replay, focal at severe (same 50 sequences as A) | 50 sequences | sequence |
@@ -116,7 +142,7 @@ Unit of analysis in brackets. Individual-level cells (strategy method, one-shot)
 
 Replay sequences for Exp. 3 come from `herrmann_N_test.csv` (opened only after the freeze): one sequence per human group (sequences from the same group are not independent), drawn with seed 2026 from the 118 test groups. A and C use the same sequences; the secondary moderate cells use the first 30 of them.
 
-Call volume (driver dry run, 24 Nov): Exp. 1 2,100 calls; Exp. 2 4,100, of which 600 are the exploratory threat cells (4,000 under gpt-oss rule b); Exp. 3 primary 9,000 (12,300 with secondary cells).
+Call volume (driver dry run, 24 Nov): Exp. 1 2,100 calls; Exp. 2 4,400, of which 900 are the exploratory threat cells (4,300 under gpt-oss rule b); Exp. 3 primary 9,000 (12,300 with secondary cells).
 
 ### 3.5 Blocking and run order
 
@@ -210,7 +236,7 @@ Each channel has its own manipulation check. In every case the measure is the me
 |---|---|---|
 | **Compute constraint** | Mean reasoning tokens ordered baseline > moderate > severe for each model, with non-overlapping 95% CIs. Pilot values (strategy method): Haiku 2445 / 782 / 0; gpt-oss 2977 / 727 / 82; Qwen ~2500 / 0. For a model with two levels (Qwen; gpt-oss under its fallback rule b, pilot 3247 / 699 on Darkbloom) the order is baseline > the one lower level. | That model's compute-constraint results are reported as exploratory. |
 | **Textual urgency** | Mean reasoning tokens under each urgency paraphrase vs the length-matched `neutral` condition at the same reasoning level (difference with 95% bootstrap CI; one-shot: `rrr_time_pressure` vs `rrr_forced_delay`). Pilot (Haiku 8000, n = 10): `neutral` 1775; `urgency_high_1..3` 1226 / 1187 / 1529. | The paraphrase is still analysed (§3.3) and its result is labelled "manipulation not verified". |
-| **Stakes (threat)** | Mean reasoning tokens under the threat text vs the `neutral` condition at the same reasoning level (difference with 95% bootstrap CI; two-sided, because higher stakes may lengthen deliberation). Pilot, mean reasoning tokens (n = 30 each): Haiku 8000 `neutral` 2173, `threat_1..3` 2068 / 2274 / 1945; gpt-oss high on Darkbloom `neutral` 3960, `threat_1..3` 3635 / 3936 / 2892. | Reported as it is; the channel is exploratory either way. |
+| **Stakes (threat)** | Mean reasoning tokens under the threat text vs the `neutral` condition at the same reasoning level (difference with 95% bootstrap CI; two-sided, because higher stakes may lengthen deliberation). Pilot, mean reasoning tokens (n = 30 each): Haiku 8000 `neutral` 2173, `threat_1..3` 2068 / 2274 / 1945; gpt-oss high on Darkbloom `neutral` 3960, `threat_1..3` 3635 / 3936 / 2892; Qwen on `neutral` 2003, `threat_1..3` 2086 / 2285 / 2083. | Reported as it is; the channel is exploratory either way. |
 
 ## 7. Failure tests (F1–F6)
 
@@ -263,8 +289,12 @@ Bug fixes that do not change what the model sees or how outcomes are computed ar
 
 ## 12. Open items before the freeze
 
-- **Stakes (threat) channel.** Texts supplied and piloted on 24 Nov (§3.3). Open: whether to keep `threat_2` and `threat_3` although they are 6 words longer than `neutral`, or to add a length-matched control for them. The channel stays exploratory either way.
+- **Stakes (threat) channel: closed.** The texts are kept exactly as piloted on 24 Nov; the length tolerance against `neutral` is 6 words (§3.3). The channel is exploratory.
 
 - **gpt-oss-20b: which of (a), (b), (c).** The ordered provider rule is fixed in §3.2. What remains is to apply it once, from the availability-gate results obtained before the freeze (§5.1), and to record the outcome, (a) DeepInfra bf16, (b) Darkbloom fp8 with two levels, or (c) dropped, in the tag commit.
 
 Remaining step otherwise: re-run the comprehension gate on the frozen prompts (§5), then tag.
+
+## 13. Known limitations
+
+- **Condition texts differ in length.** `neutral` has 27 words; the urgency texts have 21–26 and the threat texts 26, 33 and 33. The tolerance is 6 words (§3.3), so a text-condition effect is not separated from a length difference of up to 6 words (about 22% of `neutral`). `control` (no text) is run alongside as a second reference.
