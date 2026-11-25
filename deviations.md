@@ -30,7 +30,8 @@ the result record and on every call record of the unit) and their timestamps (`t
 live groups that had played part of a game (8 and 4 completed calls) restart from round 1; their partial calls
 stay in the call log and are not used. The resume date will be added to this entry when it happens.
 
-**Resume date.** Not yet resumed.
+**Resume date.** 25 Nov 2026, 15:25 (UTC+8), after the API key's spending limit was raised to 50 USD. The same
+command (`python scripts/run_experiment.py configs/exp1.yaml`) was run again.
 
 **Timing of the decision.** The decision to resume was made before any outcome value from Exp. 1 was
 inspected. Up to that point only operational counts had been read: units and calls completed, validity and
