@@ -92,3 +92,78 @@ The preflight calls reach the same providers as the experiment a few seconds bef
 **Tests.** `tests/test_driver.py`, with a mocked client and no API call: a 402 is not retried; one 402 stops
 both models and every later block; a 402 in the preflight stops the run before any experimental prompt is
 sent; the preflight runs once per model per block; resumed units carry the flag and keep their block.
+
+---
+
+## D3. Exp. 2 interrupted during block 1 when the driver process was killed; 2,167 units to be run on resume
+
+**Date.** 25 Nov 2026.
+
+**What happened.** Exp. 2 stopped at 17:07 (UTC+8) at 1,833 of 4,000 units, during block 1, because the driver
+process was killed when the editor window reloaded (the run had been started from the editor's terminal). There
+was no HTTP 402 and there is no abort record in `errors.jsonl`. The run was started at 15:33.
+
+- Block 0 is complete except 11 gpt-oss units, which failed on Darkbloom HTTP 429 on all 6 attempts between
+  16:20 and 16:23: `budget_moderate` 3 and 36, `neutral` 51, `rrr_forced_delay` 12 and 90, `threat_1` 84,
+  `threat_3` 6 and 39, `urgency_high_1` 75, `urgency_low_1` 12, `urgency_low_2` 3.
+- Block 1 (started 16:46) has 484 of 1,320 units done: Haiku 179 of 495, gpt-oss 175 of 462, Qwen 130 of 363.
+- Block 2 has not started.
+
+**What we will do.** The same command (`python scripts/run_experiment.py configs/exp2.yaml`) is run again,
+detached from the editor, so that only the 2,167 undone units run. Units keep their original block label and
+carry the resumed flag (`resumed: true` on the result record and on every call record of the unit) and their
+timestamps (`ts`, `pass_started_ts`). The 11 gpt-oss units of block 0 are retried in this pass, outside block 0.
+The resume time will be added to this entry when it happens.
+
+**Timing of the decision.** The decision to resume was made before any outcome value from Exp. 2 was
+inspected. Up to that point only operational records had been read: unit ids, block labels, timestamps, units
+and calls completed, validity flags, providers, retries, token counts and failure events.
+
+**How this departs from the pre-registration.** §3.5 says blocks run one after another, so that each block is
+one stretch of time. Block 1 now consists of two stretches, before and after the stop, and the 11 retried
+gpt-oss units carry the label of block 0 but run outside it.
+
+**Hypotheses touched.** H1a, H1b and H1c (all three models), and the exploratory stakes (threat) contrasts
+(Haiku and gpt-oss). Every Exp. 2 contrast uses block 1. Exp. 1 and Exp. 3 are not affected.
+
+**Block 1 at the stop, per model and cell** (from unit ids and timestamps only; 33 units planned per cell;
+done before the stop / remaining for the resumed stretch):
+
+| Cell | Haiku | gpt-oss | Qwen |
+|---|---|---|---|
+| `control` (control for the compute-constraint contrasts) | 14 / 19 | 10 / 23 | 17 / 16 |
+| `budget_moderate` | 17 / 16 | 17 / 16 | no cell |
+| `budget_severe` | 10 / 23 | no cell | 7 / 26 |
+| `neutral` (control for the text contrasts) | 8 / 25 | 14 / 19 | 10 / 23 |
+| `urgency_low_1` | 11 / 22 | 12 / 21 | 13 / 20 |
+| `urgency_low_2` | 10 / 23 | 8 / 25 | 11 / 22 |
+| `urgency_low_3` | 11 / 22 | 10 / 23 | 10 / 23 |
+| `urgency_high_1` | 13 / 20 | 10 / 23 | 16 / 17 |
+| `urgency_high_2` | 8 / 25 | 17 / 16 | 7 / 26 |
+| `urgency_high_3` | 11 / 22 | 11 / 22 | 14 / 19 |
+| `threat_1` (exploratory) | 11 / 22 | 11 / 22 | no cell |
+| `threat_2` (exploratory) | 14 / 19 | 14 / 19 | no cell |
+| `threat_3` (exploratory) | 11 / 22 | 14 / 19 | no cell |
+| `rrr_forced_delay` (control for the one-shot contrast) | 18 / 15 | 11 / 22 | 11 / 22 |
+| `rrr_time_pressure` | 12 / 21 | 16 / 17 | 14 / 19 |
+| All cells | 179 / 316 (36% done) | 175 / 287 (38% done) | 130 / 233 (36% done) |
+
+Within a block the units of all cells run in one random order (§3.5), so the stop fell at a point that does
+not depend on the cell. The split is therefore not the same in every cell: the share done before the stop
+ranges from 21% to 55% across cells (7 to 18 of 33 units). Treatment and control cells were not split in equal
+proportions in every contrast. The largest gaps between a cell and its own control are: Qwen `budget_severe`
+7 of 33 against `control` 17 of 33; Haiku `rrr_time_pressure` 12 against `rrr_forced_delay` 18; Haiku
+`threat_2` 14 against `neutral` 8; gpt-oss `budget_moderate` 17 against `control` 10; Qwen `urgency_high_1`
+16 against `neutral` 10. A difference between the two stretches of block 1 could therefore enter these
+contrasts, which is what sensitivity analysis (a) addresses.
+
+**Sensitivity analyses added.** The pre-registered analysis is still the one reported as primary. These are
+reported alongside it.
+
+- (a) Every Exp. 2 contrast re-estimated with block 1 split into two strata, before and after the stop, so 4
+  strata in total.
+- (b) Every Exp. 2 contrast re-estimated without block 1.
+- (c) The gpt-oss contrasts with and without the 11 retried units.
+
+A confirmatory result is described as robust only if its sign and CI verdict agree across the pre-registered
+analysis and (a).
