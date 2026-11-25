@@ -113,7 +113,7 @@ was no HTTP 402 and there is no abort record in `errors.jsonl`. The run was star
 detached from the editor, so that only the 2,167 undone units run. Units keep their original block label and
 carry the resumed flag (`resumed: true` on the result record and on every call record of the unit) and their
 timestamps (`ts`, `pass_started_ts`). The 11 gpt-oss units of block 0 are retried in this pass, outside block 0.
-The resume time will be added to this entry when it happens.
+**Resume date.** 25 Nov 2026, 17:18 (UTC+8), started with `nohup` and `caffeinate -i`, detached from the editor.
 
 **Timing of the decision.** The decision to resume was made before any outcome value from Exp. 2 was
 inspected. Up to that point only operational records had been read: unit ids, block labels, timestamps, units
