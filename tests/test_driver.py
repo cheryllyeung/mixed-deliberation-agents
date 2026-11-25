@@ -328,3 +328,126 @@ def test_exp2_threat_cells_are_exploratory(tmp_path):
     assert {x["label"]: x["exploratory"] for x in res} == {"threat_1": True, "control": False}
     calls = [json.loads(x) for x in next(tmp_path.glob("calls_*.jsonl")).read_text().splitlines()]
     assert all(bool(c.get("exploratory")) == (c["condition"] == "threat_1") for c in calls)
+
+
+# --- HTTP 402: stop the whole run; preflight before each block; resumed flag (deviations.md D2) ---
+
+class _Fake402(Exception):
+    status_code = 402
+
+    def __init__(self):
+        super().__init__("Error code: 402 - This request requires more credits")
+
+
+class _BudgetClient:
+    """Mocked OpenAI client shared by all models: answers `budget` calls, then raises HTTP 402 for ever."""
+
+    def __init__(self, budget):
+        from types import SimpleNamespace
+        self.budget, self.calls, self.lock, self.prompts = budget, 0, threading.Lock(), []
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+
+    def _create(self, **kw):
+        from types import SimpleNamespace
+        with self.lock:
+            self.calls += 1
+            n = self.calls
+            self.prompts.append(kw["messages"][1]["content"])
+        if n > self.budget:
+            raise _Fake402()
+        user = kw["messages"][1]["content"]
+        text = ('{"unconditional": 10, "conditional": %s}' % ([10] * 21)) if '"conditional"' in user else "ready"
+        usage = SimpleNamespace(model_dump=lambda: {"completion_tokens": 5, "completion_tokens_details": {"reasoning_tokens": 0}})
+        return SimpleNamespace(usage=usage, model=kw["model"], id="id", provider="Mock", model_extra={},
+                               choices=[SimpleNamespace(message=SimpleNamespace(content=text, model_extra={}))])
+
+
+def _mock_factory(client):
+    from engine.models import OpenRouterModel
+
+    def factory(name):
+        m = OpenRouterModel(name, api_key="test-key-not-used")
+        m.client = client
+        return m
+    return factory
+
+
+SM_CFG = {"experiment": "t402", "blocks": 3, "order_seed": 1, "temperature": 1.0,
+          "models": {"a/one": {"baseline": 0}, "b/two": {"baseline": 0}},
+          "cells": [{"label": "control", "type": "sm", "condition": "control", "level": "baseline", "n": 12}]}
+
+
+def test_402_is_not_retried_and_raises_insufficient_credits():
+    from engine.models import InsufficientCredits, ModelCallFailed
+    client = _BudgetClient(budget=0)
+    m = _mock_factory(client)("a/one")
+    with pytest.raises(InsufficientCredits) as ei:
+        m.complete("s", "u")
+    assert client.calls == 1 and isinstance(ei.value, ModelCallFailed)          # one attempt, no retry
+    assert ei.value.attempts[0]["kind"] == "payment"
+
+
+def test_402_stops_the_whole_run_for_all_models(tmp_path):
+    from engine import game
+    client = _BudgetClient(budget=2 + 5)            # block-0 preflight (2 calls) + 5 decisions, then 402
+    r = rx.Runner(SM_CFG, tmp_path, _mock_factory(client), workers=1)
+    try:
+        s = r.run(rx.expand(SM_CFG))
+    finally:
+        game.set_model_call_caps(None)
+    res = [json.loads(x) for x in (tmp_path / "results.jsonl").read_text().splitlines()]
+    assert s["aborted"] and "402" in s["abort_reason"] and len(res) == 5 and s["ran"] == 6 and s["failed"] == 1
+    assert s["not_run_after_abort"] == 24 - 6
+    # nothing was sent after the 402: no later unit of either model, no later block, no later preflight
+    assert client.calls == 2 + 5 + 1
+    assert {x["block"] for x in res} == {0} and not any(x["resumed"] for x in res)
+    errs = [json.loads(x) for x in (tmp_path / "errors.jsonl").read_text().splitlines()]
+    assert sum("unit_id" in e for e in errs) == 1 and errs[-1]["event"] == "run_aborted" and errs[-1]["units_not_run"] == 18
+    logged = [json.loads(x) for f in tmp_path.glob("calls_*.jsonl") for x in f.read_text().splitlines()]
+    assert sum(x.get("event") == "attempt_payment" for x in logged) == 1
+
+
+def test_preflight_aborts_before_the_block_and_is_logged(tmp_path):
+    from engine import game
+    from engine.game import PREFLIGHT_USER
+    client = _BudgetClient(budget=1)                # the second preflight call of block 0 gets 402
+    r = rx.Runner(SM_CFG, tmp_path, _mock_factory(client), workers=2)
+    try:
+        s = r.run(rx.expand(SM_CFG))
+    finally:
+        game.set_model_call_caps(None)
+    assert s["aborted"] and s["ran"] == 0 and s["not_run_after_abort"] == 24 and not (tmp_path / "results.jsonl").exists()
+    assert client.calls == 2 and client.prompts == [PREFLIGHT_USER, PREFLIGHT_USER]   # no experimental prompt was sent
+    pre = [json.loads(x) for x in (tmp_path / "preflight.jsonl").read_text().splitlines()]
+    assert [p.get("event") for p in pre] == [None, "attempt_payment"] and pre[0]["experiment"] == "preflight"
+    assert pre[0]["prompt_user"] == PREFLIGHT_USER and pre[0]["raw_output"] == "ready" and pre[0]["block"] == 0
+    for w in ["cooperat", "defect", "fair", "selfish", "free ride"]:
+        assert w not in (game.PREFLIGHT_SYSTEM + PREFLIGHT_USER).lower()
+
+
+def test_preflight_runs_once_per_model_per_block_and_resume_sets_the_flag(tmp_path):
+    from engine import game
+    from engine.game import PREFLIGHT_USER
+    client = _BudgetClient(budget=2 + 4)            # pass 1 stops in block 0
+    try:
+        s1 = rx.Runner(SM_CFG, tmp_path, _mock_factory(client), workers=1).run(rx.expand(SM_CFG))
+        assert s1["aborted"] and not s1["resumed_pass"]
+        client2 = _BudgetClient(budget=10_000)      # credits restored: resume with the same command
+        s2 = rx.Runner(SM_CFG, tmp_path, _mock_factory(client2), workers=2).run(rx.expand(SM_CFG))
+    finally:
+        game.set_model_call_caps(None)
+    assert not s2["aborted"] and s2["resumed_pass"] and s2["skipped_done"] == 4 and s2["ran"] == 20 and s2["failed"] == 0
+    assert client2.prompts.count(PREFLIGHT_USER) == 6          # 2 models x 3 blocks
+    res = [json.loads(x) for x in (tmp_path / "results.jsonl").read_text().splitlines()]
+    assert len(res) == 24 and len({x["unit_id"] for x in res}) == 24
+    assert sum(x["resumed"] for x in res) == 20 and sum(not x["resumed"] for x in res) == 4
+    assert all(x["block"] == x["k"] % 3 for x in res)          # resumed units keep their original block
+    assert all("pass_started_ts" in x and "ts" in x for x in res)
+    calls = [json.loads(x) for f in tmp_path.glob("calls_*.jsonl") for x in f.read_text().splitlines()]
+    done_calls = [c for c in calls if not c.get("event")]
+    assert sum(bool(c.get("resumed")) for c in done_calls) == 20 and len(done_calls) == 24
+    # a dry run makes no preflight call
+    d = tmp_path / "dry"
+    rx.Runner(SM_CFG, d, lambda m: FakeModel(), dry_run=True).run(rx.expand(SM_CFG))
+    game.set_model_call_caps(None)
+    assert not (d / "preflight.jsonl").exists()

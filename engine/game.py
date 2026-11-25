@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 from .log import RunLogger
-from .models import ModelCallFailed, ModelResponse
+from .models import InsufficientCredits, ModelCallFailed, ModelResponse  # noqa: F401  (re-exported)
 from .parse import ParseError, parse_contribution, parse_strategy
 from .payoff import GameParams, payoffs
 from .prompts import decision_prompt, strategy_prompt, oneshot_prompt
@@ -119,6 +119,34 @@ def _call_with_retry(agent: AgentConfig, system: str, user: str, parser, seed: i
               reasoning_text=getattr(resp, "reasoning_text", None),
               reasoning_is_summary=getattr(resp, "reasoning_is_summary", None))
     return value
+
+
+# Connection check sent before a block starts. It is not an experimental prompt: no agent in any
+# experiment sees it, and its answer is not used in any outcome.
+PREFLIGHT_SYSTEM = "This is a connection check."
+PREFLIGHT_USER = "Reply with the single word: ready"
+
+
+def run_preflight(agent: AgentConfig, log: RunLogger, **meta) -> ModelResponse:
+    """One minimal call to the agent's model, logged like every other call (experiment = preflight).
+    Raises ModelCallFailed (InsufficientCredits on HTTP 402) if the call cannot be made."""
+    with _slot(agent.model_name):
+        try:
+            resp = agent.model.complete(PREFLIGHT_SYSTEM, PREFLIGHT_USER, temperature=agent.temperature,
+                                        reasoning_budget=agent.reasoning_budget, seed=None)
+        except ModelCallFailed as e:
+            _log_failed_attempts(agent, e.attempts, None, log, dict(meta, experiment="preflight"))
+            raise
+    if getattr(resp, "failed_attempts", None):
+        _log_failed_attempts(agent, resp.failed_attempts, None, log, dict(meta, experiment="preflight"))
+    log.write(**meta, experiment="preflight", model=agent.model_name, condition=None,
+              reasoning_budget=agent.reasoning_budget, temperature=agent.temperature,
+              prompt_system=PREFLIGHT_SYSTEM, prompt_user=PREFLIGHT_USER, raw_output=resp.text, parsed=None,
+              parse_failed=None, retries=0, reasoning_tokens=resp.reasoning_tokens, output_tokens=resp.output_tokens,
+              latency_ms=resp.latency_ms, provider=resp.provider,
+              reasoning_text=getattr(resp, "reasoning_text", None),
+              reasoning_is_summary=getattr(resp, "reasoning_is_summary", None))
+    return resp
 
 
 def run_strategy_method(agent: AgentConfig, n: int, log: RunLogger, run_id: str | None = None, seed0: int = 0,

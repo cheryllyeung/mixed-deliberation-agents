@@ -44,7 +44,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from engine import game  # noqa: E402
-from engine.game import AgentConfig, run_live_group, run_oneshot, run_replay, run_strategy_method  # noqa: E402
+from engine.game import AgentConfig, run_live_group, run_oneshot, run_preflight, run_replay, run_strategy_method  # noqa: E402
+from engine.models import InsufficientCredits, ModelCallFailed  # noqa: E402
 from engine.log import RunLogger, read_jsonl  # noqa: E402
 from engine.sequences import shock_sequence, steady_sequence  # noqa: E402
 
@@ -235,6 +236,28 @@ def replay_sequences(source: str, n: int, dry_run: bool) -> list[tuple[str, list
     raise SystemExit(f"{source}: only {len(out)} groups available, {n} requested")
 
 
+class RunAborted(RuntimeError):
+    """The run was stopped as a whole (HTTP 402). Units that had not finished stay undone and are run on resume."""
+
+
+class _Guarded:
+    """Wraps a model client: refuses a call once the run is aborted, and aborts the run on HTTP 402.
+    It passes prompts and arguments through unchanged."""
+
+    def __init__(self, model, abort: threading.Event, reason: dict):
+        self._model, self._abort, self._reason = model, abort, reason
+
+    def complete(self, system, user, **kw):
+        if self._abort.is_set():
+            raise RunAborted(self._reason.get("why", "run aborted"))
+        try:
+            return self._model.complete(system, user, **kw)
+        except InsufficientCredits as e:
+            self._reason.setdefault("why", f"HTTP 402 (insufficient credits): {str(e)[:300]}")
+            self._abort.set()
+            raise
+
+
 class Runner:
     def __init__(self, cfg, out_dir: Path, model_factory, workers: int = 16, dry_run: bool = False,
                  use_model_caps: bool = True):
@@ -247,6 +270,9 @@ class Runner:
         self._lock = threading.Lock()
         self._logs: dict[str, RunLogger] = {}
         self._seqs: dict[int, list] = {}
+        self._abort, self._abort_reason = threading.Event(), {}
+        self.resumed = False            # set by run(): True when results from an earlier pass exist
+        self.pass_started = time.time()
 
     def done_ids(self) -> set[str]:
         if not self.results_path.exists():
@@ -268,7 +294,8 @@ class Runner:
 
     def _agent(self, model, level_name, condition, groupmates="human", pressured=False):
         _, budget = _level(self.cfg, model, level_name)
-        return AgentConfig(self.factory(model), model, condition=condition, reasoning_budget=budget,
+        return AgentConfig(_Guarded(self.factory(model), self._abort, self._abort_reason), model,
+                           condition=condition, reasoning_budget=budget,
                            temperature=float(self.cfg.get("temperature", 1.0)), groupmates=groupmates,
                            is_pressured=pressured)
 
@@ -282,6 +309,7 @@ class Runner:
         c, exp = u.cell, self.cfg["experiment"]
         log = BlockLogger(self._log(u.model), block=u.block, unit_id=u.unit_id,
                           **({"exploratory": True} if u.cell.get("exploratory") else {}),
+                          **({"resumed": True} if self.resumed else {}),
                           **({"variant": self.cfg["variant"]} if self.cfg.get("variant") else {}))
         run_id = f"{exp}|{u.label}"
         cond = c.get("condition", "control")
@@ -310,15 +338,35 @@ class Runner:
                "levels": {x: c[x] for x in ("level", "focal_level", "others_level") if x in c},
                "condition": cond, "groupmates": c.get("groupmates", "human"), "secondary": bool(c.get("secondary")),
                "exploratory": bool(c.get("exploratory")),
+               "resumed": self.resumed, "pass_started_ts": self.pass_started,
                "variant": self.cfg.get("variant"), "provider_override": (self.cfg.get("providers") or {}).get(u.model),
                "ts": time.time(), **outcome}
         with self._lock, self.results_path.open("a", encoding="utf-8") as f:
             f.write(json.dumps(rec, default=str) + "\n")
         return rec
 
+    def preflight(self, block: int, models: list[str]) -> bool:
+        """One minimal call per model before a block starts (logged to preflight.jsonl). Returns False,
+        and aborts the run, if any model answers HTTP 402. Other failures are logged and do not abort."""
+        log = BlockLogger(RunLogger(self.out / "preflight.jsonl"), block=block)
+        for m in models:
+            try:
+                run_preflight(self._agent(m, "baseline", "control"), log, run_id=f"{self.cfg['experiment']}|preflight")
+            except (InsufficientCredits, RunAborted) as e:
+                self._abort_reason.setdefault("why", f"HTTP 402 (insufficient credits): {str(e)[:300]}")
+                self._abort.set()
+                return False
+            except ModelCallFailed:
+                pass                    # e.g. rate limit: already logged attempt by attempt; the block still runs
+        return True
+
     def _safe(self, u: Unit):
+        if self._abort.is_set():
+            return "aborted"            # not started; stays undone
         try:
             return self.run_unit(u)
+        except RunAborted:
+            return "aborted"            # stopped mid-unit by the abort; stays undone, its calls stay in the log
         except Exception as e:  # noqa: BLE001  (unit stays undone -> rerun on resume)
             with self._lock, self.errors_path.open("a", encoding="utf-8") as f:
                 f.write(json.dumps({"unit_id": u.unit_id, "error": f"{type(e).__name__}: {e}",
@@ -327,16 +375,26 @@ class Runner:
 
     def run(self, units: list[Unit]) -> dict:
         done = self.done_ids()
-        t0, ran, failed = time.time(), 0, 0
+        self.resumed, self.pass_started = bool(done), time.time()
+        t0, ran, failed, not_run = time.time(), 0, 0, 0
         # A block finishes before the next starts, so each block is one contiguous stretch of time.
-        for block_units in schedule(units, self.cfg):
+        for b, block_units in enumerate(schedule(units, self.cfg)):
             todo = [u for u in block_units if u.unit_id not in done]
+            if todo and not self._abort.is_set() and not self.dry_run:
+                self.preflight(b, sorted({u.model for u in todo}))
             with ThreadPoolExecutor(max_workers=self.workers) as pool:
                 res = list(pool.map(self._safe, todo))
-            ran += len(todo)
+            aborted = sum(r == "aborted" for r in res)
+            ran += len(todo) - aborted
+            not_run += aborted
             failed += sum(r is None for r in res)
-        return {"units_total": len(units), "skipped_done": len(units) - ran, "ran": ran,
-                "failed": failed, "wall_s": time.time() - t0}
+        if self._abort.is_set():
+            with self._lock, self.errors_path.open("a", encoding="utf-8") as f:
+                f.write(json.dumps({"event": "run_aborted", "reason": self._abort_reason.get("why"),
+                                    "units_not_run": not_run, "ts": time.time()}) + "\n")
+        return {"units_total": len(units), "skipped_done": len(units) - ran - not_run, "ran": ran,
+                "failed": failed, "aborted": self._abort.is_set(), "not_run_after_abort": not_run,
+                "abort_reason": self._abort_reason.get("why"), "resumed_pass": self.resumed, "wall_s": time.time() - t0}
 
 
 def _level_key(budget) -> str:
@@ -434,6 +492,10 @@ def main():
     print(f"variant: {cfg.get('variant') or 'none (the pre-registered design)'}; provider overrides: {cfg.get('providers') or 'none'}")
     summary = runner.run(units)
     print("run:", summary)
+    if summary["aborted"]:
+        print(f"RUN ABORTED: {summary['abort_reason']}\n{summary['not_run_after_abort']} units were not run and "
+              f"stay undone; run the same command again to resume once the cause is fixed.")
+        sys.exit(2)
 
     if a.dry_run:
         import pandas as pd

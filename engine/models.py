@@ -31,6 +31,11 @@ class ModelCallFailed(RuntimeError):
         super().__init__(f"{model}: failed after {len(attempts)} attempts; last: {attempts[-1]['error'] if attempts else '?'}")
 
 
+class InsufficientCredits(ModelCallFailed):
+    """HTTP 402 from OpenRouter: the account or key cannot pay for the call. Not retried; a run that
+    meets it stops as a whole (scripts/run_experiment.py), because every later call would fail the same way."""
+
+
 class FakeModel:
     """Deterministic stand-in for tests. Strategy: contribute `base`, or match others' mean."""
 
@@ -200,6 +205,9 @@ class OpenRouterModel:
                        "error": f"{type(e).__name__}: {str(e)[:500]}" + (f" | body: {str(body)[:1000]}" if body else ""),
                        "elapsed_ms": (time.time() - t0) * 1000}
                 failed.append(rec)
+                if getattr(e, "status_code", None) == 402:
+                    rec["kind"] = "payment"          # logged as event = attempt_payment; no retry
+                    raise InsufficientCredits(self.model, failed) from e
                 if is_429:
                     n_429 += 1
                     rec["retry_after_s"] = self._retry_after_s(e)
