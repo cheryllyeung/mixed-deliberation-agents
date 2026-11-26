@@ -1,6 +1,8 @@
-# Decision Pressure and Collective Dynamics in LLM Social Simulations
+# Does Pressure on One Agent Spread? Decision Pressure and Cooperation in LLM Groups
 
-Cheryl Yeung, Stanley Tsai. TARA Round 2, 2026.
+Cheryl Yeung. TARA Round 2, 2026.
+
+Acknowledgement: the project was started with Stanley Tsai, who proposed the original idea and the stakes channel.
 
 ## What this is
 

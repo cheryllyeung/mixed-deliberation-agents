@@ -329,3 +329,15 @@ day), with its full history and the unchanged tag `v1.0-frozen` at
 commit `dd9b5b1`. Nothing was rewritten, squashed or re-initialised: `main` and the tag were pushed as they
 were, and the commit hashes are the same in both places. The old repository was not deleted. `prereg.md` is
 frozen and was not edited.
+
+---
+
+## A2. Administrative: project title changed; Stanley Tsai left the project
+
+**Date.** 26 Nov 2026. **Kind.** Administrative. Not a deviation from the analysis plan.
+
+On 26 Nov 2026 the project title changed from "Decision Pressure and Collective Dynamics in LLM Social
+Simulations" to "Does Pressure on One Agent Spread? Decision Pressure and Cooperation in LLM Groups", and
+Stanley Tsai left the project. From this date all runs, analysis and reporting are by Cheryl Yeung. The
+hypotheses, design and analysis plan in `prereg.md` are unchanged. `prereg.md` is frozen and was not edited: it
+keeps the original title and both names. The git history was not rewritten and no commit was removed.

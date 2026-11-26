@@ -1,5 +1,7 @@
 # Contributing
 
+Project: "Does Pressure on One Agent Spread? Decision Pressure and Cooperation in LLM Groups".
+
 Rules for anyone (person or coding agent) who changes this repository. They protect the
 pre-registration: once a rule is broken the result cannot be repaired afterwards.
 
