@@ -252,6 +252,30 @@ alongside it. This list replaces the list in D3.
 A confirmatory result is described as robust only if its sign and CI verdict agree between the pre-registered
 analysis and the 5-strata version (a).
 
+**How the 5 strata are defined (clarification, 26 Nov 2026).** The strata are defined by block label and by
+pass, where a pass is identified by `pass_started_ts` on the result record. They are not defined by the
+`resumed` flag: that flag is true for every unit of the second and the third pass, so it cannot tell the two
+stretches of block 2 apart. Exp. 2 has three passes:
+
+| Stratum | Block label | Pass (`pass_started_ts`, UTC+8) |
+|---|---|---|
+| block 0 | 0 | first pass, started 25 Nov 15:33 |
+| block 1 before its stop | 1 | first pass, started 25 Nov 15:33 |
+| block 1 after its stop | 1 | second pass, started 25 Nov 17:18 |
+| block 2 before its stop | 2 | second pass, started 25 Nov 17:18 |
+| block 2 after its stop | 2 | third pass, started 26 Nov 10:16 |
+
+The 11 gpt-oss units of block 0 that were retried in the 17:18 pass (D3) stay in the block 0 stratum, in the
+pre-registered analysis and in (a). They are handled by sensitivity analysis (c), not by a stratum of their
+own. Any other combination of block label and pass (for example a unit of a fourth pass) is refused by the
+code, so a further stop cannot enter a stratum without a new entry here.
+
+**Analysis code added for (a).** `analysis/individual.py` gets `d4_strata`, which assigns the stratum from
+`block` and `pass_started_ts` and never reads `resumed`, and an optional argument `strata="d4"` on
+`agent_table` and `pressure_effects`, which runs the same estimator with the 5 strata in place of the 3
+blocks. The default is unchanged, so the pre-registered analysis runs exactly as frozen. Written and tested
+on synthetic records only (`tests/test_engine.py`), before any Exp. 2 outcome value was inspected.
+
 ---
 
 ## D5. Bug fix: longer back-off on connection errors; stop the whole run after 10 connection failures in a row
