@@ -413,8 +413,15 @@ to sleep on battery at about 12:09. It was started with `caffeinate -i`, which p
 power, detached with `nohup` and `caffeinate -i -s`, so that only the 146 undone units run. The 2 units of
 block 1 keep their block label, are played again from round 1 under the existing rule, and their partial calls
 stay in the call log unused. Block 2 runs as one stretch, starting about 2 hours after block 1 ended. All
-resumed units carry the resumed flag and their timestamps (`ts`, `pass_started_ts`). The resume time will be
-added to this entry.
+resumed units carry the resumed flag and their timestamps (`ts`, `pass_started_ts`).
+
+**Resume date.** 26 Nov 2026, 13:27 (UTC+8), on AC power, started with `nohup` and `caffeinate -i -s`. The 2
+block 1 units were completed at 13:29. Block 2 ran from 13:30 to 13:51, so it started 1 hour 21 minutes after
+the last completed unit of block 1 before the stop (12:09), which is less than the "about 2 hours" expected
+when this entry was written. The pass ended normally at 13:51 with 450 of 450 units, no failed unit and no
+abort. The resumed stretch (2,930 calls) had no call from a provider other than Amazon Bedrock, so the list in
+the provider note below is final: 4 of the 9,046 logged Haiku decision calls of Exp. 3 (9,000 in completed
+plays, 46 in the two abandoned plays).
 
 **Timing of the decision.** The decision to resume was made before any outcome value from Exp. 1, Exp. 2 or
 Exp. 3 was inspected. Only operational records had been read: unit ids, block labels, timestamps, units and
