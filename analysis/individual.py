@@ -37,19 +37,59 @@ def control_label(label: str) -> tuple[str, str] | None:
     return None
 
 
-def agent_table(results: list[dict], experiment: str = EXPERIMENT) -> pd.DataFrame:
+# Sensitivity analysis (a) of deviations.md D4: the 3 blocks of Exp. 2 become 5 strata, because blocks 1 and 2
+# were each interrupted and finished in a later pass. Order = order in time.
+D4_STRATA = ("0", "1_before", "1_after", "2_before", "2_after")
+# (block label, pass index) -> stratum. A pass is one run of the driver, identified by pass_started_ts
+# (index = rank among the distinct values, earliest first). Block 0 units retried in the second pass
+# (11 gpt-oss units, D3) stay in the block 0 stratum; sensitivity analysis (c) handles them.
+_D4_MAP = {(0, 0): "0", (0, 1): "0", (1, 0): "1_before", (1, 1): "1_after", (2, 1): "2_before", (2, 2): "2_after"}
+
+
+def d4_strata(results: list[dict]) -> list[str]:
+    """Stratum (one of D4_STRATA) of each driver result record, in input order.
+
+    Defined by the block label and the pass, read from pass_started_ts. The resumed flag is not used:
+    it is true in the second and in the third pass alike, so it cannot separate the two stretches of block 2.
+    Raises if a record has no pass_started_ts, if there are not exactly three passes, or if a record
+    combines a block and a pass that D4 does not describe."""
+    missing = [r.get("unit_id") for r in results if r.get("pass_started_ts") is None]
+    if missing:
+        raise ValueError(f"{len(missing)} records have no pass_started_ts (first: {missing[0]!r})")
+    passes = sorted({float(r["pass_started_ts"]) for r in results})
+    if len(passes) != 3:
+        raise ValueError(f"deviations.md D4 describes 3 passes; these records have {len(passes)}")
+    out = []
+    for r in results:
+        key = (int(r["block"]), passes.index(float(r["pass_started_ts"])))
+        if key not in _D4_MAP:
+            raise ValueError(f"unit {r.get('unit_id')!r}: block {key[0]} in pass {key[1]} is not described in D4")
+        out.append(_D4_MAP[key])
+    return out
+
+
+def agent_table(results: list[dict], experiment: str = EXPERIMENT, strata: str | None = None) -> pd.DataFrame:
     """One row per valid agent from driver result records (results.jsonl). Raises if any record
-    belongs to another experiment: contrasts never borrow a control from elsewhere."""
+    belongs to another experiment: contrasts never borrow a control from elsewhere.
+
+    strata: None (the pre-registered analysis) keeps `block` as the design block. "d4" replaces it by the
+    index of the record's D4 stratum (0..4, see D4_STRATA), so that every estimator that stratifies on
+    `block` uses the 5 strata; the design block is kept in `design_block` and the name in `stratum`."""
+    if strata not in (None, "d4"):
+        raise ValueError(f"unknown strata {strata!r}; use None or 'd4'")
+    stratum_of = d4_strata(results) if strata == "d4" else None
     other = sorted({r.get("experiment") for r in results} - {experiment})
     if other:
         raise ValueError(f"records from {other} passed to the {experiment} analysis; "
                          f"contrasts use the {experiment} control cells only")
     rows = []
-    for r in results:
+    for i, r in enumerate(results):
         if r["type"] not in ("sm", "oneshot") or not r.get("valid") or r.get("value") is None:
             continue
         row = {"model": r["model"], "label": r["label"], "block": int(r["block"]), "type": r["type"],
                "exploratory": bool(r.get("exploratory"))}
+        if stratum_of is not None:
+            row.update(design_block=row["block"], stratum=stratum_of[i], block=D4_STRATA.index(stratum_of[i]))
         if r["type"] == "sm":
             u, schedule = r["value"]
             row.update(unconditional=float(u), slope=float(slope(schedule)))
@@ -99,8 +139,12 @@ def holm(pvalues: list[float]) -> list[float]:
     return adj
 
 
-def pressure_effects(results: list[dict], n_boot: int = 5000, seed: int = 0) -> pd.DataFrame:
+def pressure_effects(results: list[dict], n_boot: int = 5000, seed: int = 0, strata: str | None = None) -> pd.DataFrame:
     """One row per model x treatment cell x outcome: treatment minus its own Exp. 2 control.
+
+    strata: None is the pre-registered analysis (stratified on the 3 design blocks). "d4" is sensitivity
+    analysis (a) of deviations.md D4: the same estimator stratified on the 5 strata of d4_strata; per_block
+    is then keyed by stratum index (position in D4_STRATA).
 
     Columns: model, channel, label, control, outcome, n, n_control, diff, ci_lo, ci_hi (uncorrected 95%),
     p (regression with block), p_holm (urgency channel only: Holm over the six paraphrases within
@@ -112,7 +156,7 @@ def pressure_effects(results: list[dict], n_boot: int = 5000, seed: int = 0) -> 
       decided_by        "ci" | "holm" | "none (...)": which of the two is the verdict for this row.
       shows_effect      the verdict under decided_by; None where no confirmatory rule applies.
     """
-    df = agent_table(results)
+    df = agent_table(results, strata=strata)
     out = []
     for model, dm in df.groupby("model"):
         for label in sorted(dm.label.unique()):
