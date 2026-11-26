@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 from .log import RunLogger
-from .models import InsufficientCredits, ModelCallFailed, ModelResponse  # noqa: F401  (re-exported)
+from .models import ConnectionFailed, InsufficientCredits, ModelCallFailed, ModelResponse  # noqa: F401  (re-exported)
 from .parse import ParseError, parse_contribution, parse_strategy
 from .payoff import GameParams, payoffs
 from .prompts import decision_prompt, strategy_prompt, oneshot_prompt
@@ -81,7 +81,8 @@ class AgentConfig:
 
 
 def _log_failed_attempts(agent: AgentConfig, attempts: list[dict], seed, log: RunLogger, meta: dict):
-    """One JSONL line per failed HTTP attempt (event = attempt_timeout | attempt_rate_limit | attempt_error),
+    """One JSONL line per failed HTTP attempt (event = attempt_timeout | attempt_rate_limit |
+    attempt_connection | attempt_payment | attempt_error),
     so hangs and rate limits are visible in the logs."""
     for a in attempts:
         log.write(**meta, event=f"attempt_{a['kind']}", model=agent.model_name, condition=agent.condition,

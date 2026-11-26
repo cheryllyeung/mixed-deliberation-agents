@@ -451,3 +451,188 @@ def test_preflight_runs_once_per_model_per_block_and_resume_sets_the_flag(tmp_pa
     rx.Runner(SM_CFG, d, lambda m: FakeModel(), dry_run=True).run(rx.expand(SM_CFG))
     game.set_model_call_caps(None)
     assert not (d / "preflight.jsonl").exists()
+
+
+# --- Connection errors: longer back-off, stop the run after 10 in a row, no imputation (deviations.md D5) ---
+
+def _conn_exc():
+    import httpx
+    import openai
+    return openai.APIConnectionError(request=httpx.Request("POST", "https://x"))
+
+
+class _NetClient(_BudgetClient):
+    """Mocked OpenAI client: answers like _BudgetClient, but every call numbered in `down` (1-based; a
+    callable n -> bool also works) raises APIConnectionError."""
+
+    def __init__(self, down):
+        super().__init__(budget=10 ** 9)
+        self.down = down if callable(down) else (lambda n, s=set(down): n in s)
+
+    def _create(self, **kw):
+        from types import SimpleNamespace
+        with self.lock:
+            self.calls += 1
+            n = self.calls
+            self.prompts.append(kw["messages"][1]["content"])
+        if self.down(n):
+            raise _conn_exc()
+        user = kw["messages"][1]["content"]
+        text = ('{"unconditional": 10, "conditional": %s}' % ([10] * 21)) if '"conditional"' in user else \
+            "ready" if "ready" in user else '{"contribution": 10}'
+        usage = SimpleNamespace(model_dump=lambda: {"completion_tokens": 5, "completion_tokens_details": {"reasoning_tokens": 0}})
+        return SimpleNamespace(usage=usage, model=kw["model"], id="id", provider="Mock", model_extra={},
+                               choices=[SimpleNamespace(message=SimpleNamespace(content=text, model_extra={}))])
+
+
+@pytest.fixture
+def no_sleep(monkeypatch):
+    import time as _t
+    waits = []
+    monkeypatch.setattr(_t, "sleep", lambda s: waits.append(s))
+    return waits
+
+
+def test_connection_error_has_its_own_longer_backoff(no_sleep):
+    from engine.models import ConnectionFailed, ModelCallFailed, OpenRouterModel
+    client = _NetClient(down={1, 2})                 # a short drop: two attempts fail, the third answers
+    resp = _mock_factory(client)("a/one").complete("s", "ready")
+    assert client.calls == 3 and [a["kind"] for a in resp.failed_attempts] == ["connection", "connection"]
+    assert no_sleep == [10.0, 20.0] and [a["backoff_s"] for a in resp.failed_attempts] == [10.0, 20.0]
+    no_sleep.clear()
+    client = _NetClient(down=lambda n: True)         # network gone: 5 attempts, then ConnectionFailed
+    with pytest.raises(ConnectionFailed) as ei:
+        _mock_factory(client)("a/one").complete("s", "u")
+    assert client.calls == OpenRouterModel.CONNECTION_ATTEMPTS == 5 and no_sleep == [10.0, 20.0, 40.0, 80.0]
+    assert isinstance(ei.value, ModelCallFailed) and all(a["kind"] == "connection" for a in ei.value.attempts)
+    assert sum(no_sleep) > sum(2 ** i for i in range(2))     # longer than the back-off of other errors (1 + 2 s)
+
+
+# 40 units per block, so that 10 failures in a row fall inside block 0
+SM_BIG = {**SM_CFG, "experiment": "tconn", "cells": [{**SM_CFG["cells"][0], "n": 60}]}
+N_BIG = 120
+
+
+def test_ten_connection_failures_in_a_row_stop_the_run_and_units_stay_undone(tmp_path, no_sleep):
+    from engine import game
+    # block-0 preflight (2 calls) and 3 decisions answer; from then on the network is down
+    client = _NetClient(down=lambda n: n > 5)
+    r = rx.Runner(SM_BIG, tmp_path, _mock_factory(client), workers=1)
+    try:
+        s = r.run(rx.expand(SM_BIG))
+    finally:
+        game.set_model_call_caps(None)
+    res = [json.loads(x) for x in (tmp_path / "results.jsonl").read_text().splitlines()]
+    assert s["aborted"] and "10 consecutive calls failed with a connection error" in s["abort_reason"]
+    assert len(res) == 3 and all(x["valid"] for x in res)
+    # 10 calls of 5 attempts each were sent after the drop, then nothing: no later unit, block or preflight
+    assert client.calls == 5 + 10 * 5
+    errs = [json.loads(x) for x in (tmp_path / "errors.jsonl").read_text().splitlines()]
+    assert sum("unit_id" in e for e in errs) == 9 == s["failed"]      # the 10th failure stops the run
+    assert errs[-1]["event"] == "run_aborted" and errs[-1]["units_not_run"] == s["not_run_after_abort"] == N_BIG - 3 - 9
+    assert s["ran"] == 3 + 9
+    logged = [json.loads(x) for f in tmp_path.glob("calls_*.jsonl") for x in f.read_text().splitlines()]
+    assert sum(x.get("event") == "attempt_connection" for x in logged) == 50       # every failed attempt is logged
+    # resume with the network back: exactly the undone units run, each once
+    client2 = _NetClient(down=())
+    try:
+        s2 = rx.Runner(SM_BIG, tmp_path, _mock_factory(client2), workers=2).run(rx.expand(SM_BIG))
+    finally:
+        game.set_model_call_caps(None)
+    res = [json.loads(x) for x in (tmp_path / "results.jsonl").read_text().splitlines()]
+    assert not s2["aborted"] and s2["ran"] == N_BIG - 3 and s2["failed"] == 0
+    assert len(res) == N_BIG == len({x["unit_id"] for x in res}) and sum(x["resumed"] for x in res) == N_BIG - 3
+
+
+def test_a_completed_call_resets_the_connection_count(tmp_path, no_sleep):
+    from engine import game
+    # after the preflight (2 calls), 9 calls in a row fail (45 attempts), then the network is back
+    client = _NetClient(down=lambda n: 2 < n <= 2 + 9 * 5)
+    try:
+        s = rx.Runner(SM_BIG, tmp_path, _mock_factory(client), workers=1).run(rx.expand(SM_BIG))
+    finally:
+        game.set_model_call_caps(None)
+    assert not s["aborted"] and s["failed"] == 9 and s["ran"] == N_BIG
+    assert len((tmp_path / "results.jsonl").read_text().splitlines()) == N_BIG - 9
+
+
+def test_preflight_connection_failure_stops_the_run_before_the_block(tmp_path, no_sleep):
+    from engine import game
+    from engine.game import PREFLIGHT_USER
+    client = _NetClient(down=lambda n: True)
+    try:
+        s = rx.Runner(SM_CFG, tmp_path, _mock_factory(client), workers=2).run(rx.expand(SM_CFG))
+    finally:
+        game.set_model_call_caps(None)
+    assert s["aborted"] and "preflight" in s["abort_reason"] and s["ran"] == 0 and s["not_run_after_abort"] == 24
+    assert client.calls == 5 and set(client.prompts) == {PREFLIGHT_USER}       # no experimental prompt was sent
+    assert not (tmp_path / "results.jsonl").exists()
+
+
+LIVE_CFG = {"experiment": "tlive", "blocks": 3, "order_seed": 1, "temperature": 1.0,
+            "models": {"a/one": {"baseline": 0}},
+            "cells": [{"label": "live_B", "type": "live", "focal_level": "baseline", "others_level": "baseline", "n": 3}]}
+
+
+def test_connection_error_inside_a_live_group_is_never_imputed_and_the_group_restarts_at_round_1(tmp_path, no_sleep):
+    from engine import game
+    # preflight is call 1; the first group plays 4 rounds (16 calls), then one call of round 5 loses the connection
+    state = {"hit": False}
+    lock = threading.Lock()
+
+    def down(n):
+        with lock:
+            if n >= 1 + 16 + 1 and not state["hit"]:
+                state["burst"] = state.get("burst", 0) + 1
+                if state["burst"] >= 5:
+                    state["hit"] = True
+                return True
+        return False
+    client = _NetClient(down=down)
+    try:
+        s = rx.Runner(LIVE_CFG, tmp_path, _mock_factory(client), workers=1).run(rx.expand(LIVE_CFG))
+    finally:
+        game.set_model_call_caps(None)
+    assert not s["aborted"] and s["failed"] == 1 and s["ran"] == 3
+    res = [json.loads(x) for x in (tmp_path / "results.jsonl").read_text().splitlines()]
+    errs = [json.loads(x) for x in (tmp_path / "errors.jsonl").read_text().splitlines()]
+    assert len(res) == 2 and len(errs) == 1 and "ConnectionFailed" in errs[0]["error"]
+    lost = errs[0]["unit_id"]
+    assert lost not in {x["unit_id"] for x in res}                      # the abandoned group has no result at all
+    logged = [json.loads(x) for f in tmp_path.glob("calls_*.jsonl") for x in f.read_text().splitlines()]
+    assert not any(x.get("event") == "imputed_carry_forward" for x in logged)
+    assert not any(x["any_imputed"] for x in res) and all(len(x["rounds"]) == 10 for x in res)
+    partial = [x for x in logged if x.get("unit_id") == lost and not x.get("event")]
+    assert 0 < len(partial) < 40 and max(x["round"] for x in partial) <= 5   # its partial calls stay in the log
+    # resume: the abandoned group is played again from round 1, all 40 decisions, none imputed
+    client2 = _NetClient(down=())
+    try:
+        s2 = rx.Runner(LIVE_CFG, tmp_path, _mock_factory(client2), workers=1).run(rx.expand(LIVE_CFG))
+    finally:
+        game.set_model_call_caps(None)
+    assert s2["ran"] == 1 and s2["failed"] == 0 and len(client2.prompts) == 1 + 40
+    res = [json.loads(x) for x in (tmp_path / "results.jsonl").read_text().splitlines()]
+    again = [x for x in res if x["unit_id"] == lost]
+    assert len(again) == 1 and again[0]["resumed"] and not again[0]["any_imputed"] and len(again[0]["rounds"]) == 10
+    logged = [json.loads(x) for f in tmp_path.glob("calls_*.jsonl") for x in f.read_text().splitlines()]
+    rerun = [x for x in logged if x.get("unit_id") == lost and x.get("resumed") and not x.get("event")]
+    assert len(rerun) == 40 and sorted({x["round"] for x in rerun}) == list(range(1, 11))
+
+
+def test_api_error_in_replay_is_not_imputed(tmp_path):
+    """Same rule on the replay path, with any API error (not only a lost connection)."""
+    from engine.game import AgentConfig, run_replay
+    from engine.log import RunLogger, read_jsonl
+    from engine.models import ModelCallFailed
+    from engine.sequences import steady_sequence
+
+    class Dies(FakeModel):
+        def complete(self, system, user, **kw):
+            if len(self.calls) == 3:
+                raise ModelCallFailed("fake", [{"attempt": 0, "kind": "error", "error": "HTTP 500", "elapsed_ms": 1.0}])
+            return super().complete(system, user, **kw)
+    log = RunLogger(tmp_path / "r.jsonl")
+    with pytest.raises(ModelCallFailed):
+        run_replay(AgentConfig(Dies(base=10), "fake"), steady_sequence(), log, "s0")
+    df = read_jsonl(log.path)
+    assert "imputed_carry_forward" not in set(df.event.dropna()) and (df.event == "attempt_error").sum() == 1

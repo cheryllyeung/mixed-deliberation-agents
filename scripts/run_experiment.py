@@ -45,7 +45,7 @@ sys.path.insert(0, str(ROOT))
 
 from engine import game  # noqa: E402
 from engine.game import AgentConfig, run_live_group, run_oneshot, run_preflight, run_replay, run_strategy_method  # noqa: E402
-from engine.models import InsufficientCredits, ModelCallFailed  # noqa: E402
+from engine.models import ConnectionFailed, InsufficientCredits, ModelCallFailed  # noqa: E402
 from engine.log import RunLogger, read_jsonl  # noqa: E402
 from engine.sequences import shock_sequence, steady_sequence  # noqa: E402
 
@@ -237,25 +237,49 @@ def replay_sequences(source: str, n: int, dry_run: bool) -> list[tuple[str, list
 
 
 class RunAborted(RuntimeError):
-    """The run was stopped as a whole (HTTP 402). Units that had not finished stay undone and are run on resume."""
+    """The run was stopped as a whole (HTTP 402, or connection errors in a row). Units that had not finished
+    stay undone and are run on resume."""
+
+
+# Calls in a row, across all models and units, that may end in a connection error before the run stops.
+MAX_CONSECUTIVE_CONNECTION_FAILURES = 10
+
+
+class _ConnState:
+    """Connection failures in a row, shared by every client of a run. Any completed call resets it."""
+
+    def __init__(self):
+        self.n, self.lock = 0, threading.Lock()
 
 
 class _Guarded:
-    """Wraps a model client: refuses a call once the run is aborted, and aborts the run on HTTP 402.
+    """Wraps a model client: refuses a call once the run is aborted; aborts the run on HTTP 402, and when
+    MAX_CONSECUTIVE_CONNECTION_FAILURES calls in a row end in a connection error.
     It passes prompts and arguments through unchanged."""
 
-    def __init__(self, model, abort: threading.Event, reason: dict):
-        self._model, self._abort, self._reason = model, abort, reason
+    def __init__(self, model, abort: threading.Event, reason: dict, conn: _ConnState | None = None):
+        self._model, self._abort, self._reason, self._conn = model, abort, reason, conn or _ConnState()
 
     def complete(self, system, user, **kw):
         if self._abort.is_set():
             raise RunAborted(self._reason.get("why", "run aborted"))
         try:
-            return self._model.complete(system, user, **kw)
+            resp = self._model.complete(system, user, **kw)
         except InsufficientCredits as e:
             self._reason.setdefault("why", f"HTTP 402 (insufficient credits): {str(e)[:300]}")
             self._abort.set()
             raise
+        except ConnectionFailed as e:
+            with self._conn.lock:
+                self._conn.n += 1
+                n = self._conn.n
+            if n >= MAX_CONSECUTIVE_CONNECTION_FAILURES:
+                self._reason.setdefault("why", f"{n} consecutive calls failed with a connection error: {str(e)[:300]}")
+                self._abort.set()
+            raise                       # engine.game logs the failed attempts; Runner._safe decides the unit's fate
+        with self._conn.lock:
+            self._conn.n = 0
+        return resp
 
 
 class Runner:
@@ -270,7 +294,7 @@ class Runner:
         self._lock = threading.Lock()
         self._logs: dict[str, RunLogger] = {}
         self._seqs: dict[int, list] = {}
-        self._abort, self._abort_reason = threading.Event(), {}
+        self._abort, self._abort_reason, self._conn = threading.Event(), {}, _ConnState()
         self.resumed = False            # set by run(): True when results from an earlier pass exist
         self.pass_started = time.time()
 
@@ -294,7 +318,7 @@ class Runner:
 
     def _agent(self, model, level_name, condition, groupmates="human", pressured=False):
         _, budget = _level(self.cfg, model, level_name)
-        return AgentConfig(_Guarded(self.factory(model), self._abort, self._abort_reason), model,
+        return AgentConfig(_Guarded(self.factory(model), self._abort, self._abort_reason, self._conn), model,
                            condition=condition, reasoning_budget=budget,
                            temperature=float(self.cfg.get("temperature", 1.0)), groupmates=groupmates,
                            is_pressured=pressured)
@@ -347,13 +371,18 @@ class Runner:
 
     def preflight(self, block: int, models: list[str]) -> bool:
         """One minimal call per model before a block starts (logged to preflight.jsonl). Returns False,
-        and aborts the run, if any model answers HTTP 402. Other failures are logged and do not abort."""
+        and aborts the run, if any model answers HTTP 402 or cannot be reached at all (connection error on
+        every attempt). Other failures are logged and do not abort."""
         log = BlockLogger(RunLogger(self.out / "preflight.jsonl"), block=block)
         for m in models:
             try:
                 run_preflight(self._agent(m, "baseline", "control"), log, run_id=f"{self.cfg['experiment']}|preflight")
             except (InsufficientCredits, RunAborted) as e:
                 self._abort_reason.setdefault("why", f"HTTP 402 (insufficient credits): {str(e)[:300]}")
+                self._abort.set()
+                return False
+            except ConnectionFailed as e:
+                self._abort_reason.setdefault("why", f"preflight of block {block}: connection error: {str(e)[:300]}")
                 self._abort.set()
                 return False
             except ModelCallFailed:
@@ -367,11 +396,20 @@ class Runner:
             return self.run_unit(u)
         except RunAborted:
             return "aborted"            # stopped mid-unit by the abort; stays undone, its calls stay in the log
+        except ConnectionFailed as e:
+            # No result is written, so the unit stays undone either way. Once the run is stopping for lost
+            # connection it is counted as not run; before that it is recorded as a failed unit.
+            if self._abort.is_set():
+                return "aborted"
+            return self._record_error(u, e)
         except Exception as e:  # noqa: BLE001  (unit stays undone -> rerun on resume)
-            with self._lock, self.errors_path.open("a", encoding="utf-8") as f:
-                f.write(json.dumps({"unit_id": u.unit_id, "error": f"{type(e).__name__}: {e}",
-                                    "trace": traceback.format_exc()[-2000:], "ts": time.time()}) + "\n")
-            return None
+            return self._record_error(u, e)
+
+    def _record_error(self, u: Unit, e: Exception) -> None:
+        with self._lock, self.errors_path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps({"unit_id": u.unit_id, "error": f"{type(e).__name__}: {e}",
+                                "trace": "".join(traceback.format_exception(e))[-2000:], "ts": time.time()}) + "\n")
+        return None
 
     def run(self, units: list[Unit]) -> dict:
         done = self.done_ids()

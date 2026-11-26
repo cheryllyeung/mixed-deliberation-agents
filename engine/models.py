@@ -36,6 +36,12 @@ class InsufficientCredits(ModelCallFailed):
     meets it stops as a whole (scripts/run_experiment.py), because every later call would fail the same way."""
 
 
+class ConnectionFailed(ModelCallFailed):
+    """The call ended because the connection to the API could not be made (no HTTP response) on every
+    connection attempt. The driver counts these across calls and stops the run when they come in a row
+    (scripts/run_experiment.py), so a lost network leaves units undone and does not mark them failed."""
+
+
 class FakeModel:
     """Deterministic stand-in for tests. Strategy: contribute `base`, or match others' mean."""
 
@@ -88,6 +94,12 @@ class OpenRouterModel:
     RATE_LIMIT_CAP_S = 120.0       # longest computed wait
     RATE_LIMIT_JITTER = 0.5        # the wait is multiplied by uniform(1, 1 + jitter), then capped
     RETRY_AFTER_MAX_S = 600.0      # a Retry-After header is honoured up to this many seconds
+
+    # Connection errors (no HTTP response: network down, DNS, reset) have their own retry budget and a longer
+    # back-off than other errors, so a short network drop is waited out. Timeouts are not counted here.
+    CONNECTION_ATTEMPTS = 5        # attempts that may end in a connection error before the call fails
+    CONNECTION_BASE_S = 10.0       # wait after the 1st connection error; doubles after each further one
+    CONNECTION_CAP_S = 120.0       # longest wait (10, 20, 40, 80 s: about 2.5 minutes in all)
 
     def __init__(self, model: str, api_key: str | None = None, max_retries: int = 3, timeout_s: float | None = None,
                  providers: list[str] | None = None):
@@ -170,11 +182,11 @@ class OpenRouterModel:
 
     def complete(self, system: str, user: str, *, temperature: float = 1.0,
                  reasoning_budget: int | str | None = None, seed: int | None = None) -> ModelResponse:
-        from openai import APITimeoutError, RateLimitError
+        from openai import APIConnectionError, APITimeoutError, RateLimitError
         extra = self._extra_body(reasoning_budget)
         failed: list[dict] = []
-        n_429 = n_other = 0
-        for attempt in range(self.max_retries + self.RATE_LIMIT_ATTEMPTS):
+        n_429 = n_other = n_conn = 0
+        for attempt in range(self.max_retries + self.RATE_LIMIT_ATTEMPTS + self.CONNECTION_ATTEMPTS):
             t0 = time.time()
             try:
                 r = self.client.chat.completions.create(
@@ -200,8 +212,11 @@ class OpenRouterModel:
             except Exception as e:  # noqa: BLE001
                 body = getattr(e, "body", None)   # provider detail behind e.g. "429 - Provider returned error"
                 is_429 = isinstance(e, RateLimitError) or getattr(e, "status_code", None) == 429
+                # APITimeoutError is a subclass of APIConnectionError in the SDK; a timeout keeps its own kind
+                is_conn = isinstance(e, APIConnectionError) and not isinstance(e, APITimeoutError)
                 rec = {"attempt": attempt,
-                       "kind": "rate_limit" if is_429 else "timeout" if isinstance(e, APITimeoutError) else "error",
+                       "kind": "rate_limit" if is_429 else "timeout" if isinstance(e, APITimeoutError)
+                       else "connection" if is_conn else "error",
                        "error": f"{type(e).__name__}: {str(e)[:500]}" + (f" | body: {str(body)[:1000]}" if body else ""),
                        "elapsed_ms": (time.time() - t0) * 1000}
                 failed.append(rec)
@@ -214,6 +229,12 @@ class OpenRouterModel:
                     if n_429 >= self.RATE_LIMIT_ATTEMPTS:
                         break
                     rec["backoff_s"] = self._rate_limit_wait_s(n_429, rec["retry_after_s"])
+                    time.sleep(rec["backoff_s"])
+                elif is_conn:
+                    n_conn += 1
+                    if n_conn >= self.CONNECTION_ATTEMPTS:
+                        raise ConnectionFailed(self.model, failed) from e
+                    rec["backoff_s"] = min(self.CONNECTION_CAP_S, self.CONNECTION_BASE_S * 2 ** (n_conn - 1))
                     time.sleep(rec["backoff_s"])
                 else:
                     n_other += 1
