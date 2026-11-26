@@ -7,6 +7,92 @@ import pandas as pd
 from engine.payoff import payoffs
 
 
+EXPERIMENT = "exp3"
+# Cells that play the same replay sequences (prereg 3.4): unit k of one and unit k of the other are a pair.
+SHARED_SEQUENCE_CELLS = ("A_replay_unpressured", "C_replay_severe")
+HAIKU_USUAL_PROVIDER = "Amazon Bedrock"
+# The sensitivity analyses of deviations.md D7 as keyword arguments of exp3_select / exp3_cells. None of them
+# is the default: exp3_cells(results) is the pre-registered set of units. (c) also needs the call records:
+# exp3_cells(results, other_provider_calls=calls).
+SENSITIVITY_EXP3 = {
+    "a": {"drop_replayed": True},     # without the units replayed after the stop, and their A / C partner
+    "b": {"drop_blocks": (1,)},       # without block 1
+    "c": {"other_provider_calls": "the Exp. 3 call records"},   # without units with a non-Bedrock call
+}
+
+
+def replayed_out_of_block(results: list[dict]) -> set[str]:
+    """unit_ids of result records with block label 0 or 1 that were not run in the first pass (D7: the two
+    block 1 units that failed across the stop and were played again from round 1 in the resumed pass).
+    Read from pass_started_ts; the resumed flag is not used. Block 2 is not counted: it had not started
+    at the stop, so the whole block runs in the resumed pass."""
+    missing = [r.get("unit_id") for r in results if r.get("pass_started_ts") is None]
+    if missing:
+        raise ValueError(f"{len(missing)} records have no pass_started_ts (first: {missing[0]!r})")
+    if not results:
+        return set()
+    first = min(float(r["pass_started_ts"]) for r in results)
+    return {r["unit_id"] for r in results if int(r["block"]) in (0, 1) and float(r["pass_started_ts"]) != first}
+
+
+def units_with_other_provider(calls: list[dict], usual: str = HAIKU_USUAL_PROVIDER) -> set[str]:
+    """unit_ids with at least one logged decision call served by a provider other than `usual`. Event
+    records (failed attempts, reruns, imputations) carry no provider and are skipped. A call of an
+    abandoned attempt counts, so the rule does not depend on which attempt produced the result."""
+    return {c["unit_id"] for c in calls
+            if not c.get("event") and c.get("unit_id") is not None and c.get("provider") != usual}
+
+
+def exp3_select(results: list[dict], drop_blocks: tuple = (), drop_replayed: bool = False,
+                other_provider_calls: list[dict] | None = None, experiment: str = EXPERIMENT) -> list[dict]:
+    """The Exp. 3 result records that enter an analysis, sorted by cell and unit index.
+
+    With no option every record is kept: the pre-registered set. The options are the sensitivity analyses
+    of deviations.md D7 (SENSITIVITY_EXP3):
+
+    drop_replayed (a): leave out the units of replayed_out_of_block, and the A / C partner (same unit index
+        in the other cell of SHARED_SEQUENCE_CELLS) of any such unit, so that a sequence is in both cells
+        or in neither.
+    drop_blocks (b): leave out the records of the named design blocks.
+    other_provider_calls (c): call records; leave out the units of units_with_other_provider.
+
+    Which units are replayed is worked out on all the records passed in, before anything is dropped.
+    Raises if a record belongs to another experiment or a unit appears twice."""
+    other = sorted({r.get("experiment") for r in results} - {experiment})
+    if other:
+        raise ValueError(f"records from {other} passed to the {experiment} selection")
+    ids = [r["unit_id"] for r in results]
+    if len(ids) != len(set(ids)):
+        raise ValueError("a unit appears more than once in the result records")
+    blocks = {int(b) for b in drop_blocks}
+    unknown = blocks - {int(r["block"]) for r in results}
+    if unknown:
+        raise ValueError(f"drop_blocks: no record has block {sorted(unknown)}")
+    out: set[str] = set()
+    if drop_replayed:
+        replayed = replayed_out_of_block(results)
+        out |= replayed
+        by_id = {r["unit_id"]: r for r in results}
+        for uid in replayed:
+            r = by_id[uid]
+            if r["label"] in SHARED_SEQUENCE_CELLS:
+                out |= {x["unit_id"] for x in results
+                        if x["label"] in SHARED_SEQUENCE_CELLS and x["model"] == r["model"] and int(x["k"]) == int(r["k"])}
+    if other_provider_calls is not None:
+        out |= units_with_other_provider(other_provider_calls)
+    kept = [r for r in results if r["unit_id"] not in out and int(r["block"]) not in blocks]
+    return sorted(kept, key=lambda r: (r["label"], int(r["k"])))
+
+
+def exp3_cells(results: list[dict], **options) -> dict[str, list[list[dict]]]:
+    """{cell label: [rounds of unit, ...]} in unit-index order, for the estimators below (which take one
+    list of per-round dicts per group, sequence or run). Options as in exp3_select."""
+    cells: dict[str, list[list[dict]]] = {}
+    for r in exp3_select(results, **options):
+        cells.setdefault(r["label"], []).append(r["rounds"])
+    return cells
+
+
 def group_trajectory(rounds: list[dict]) -> np.ndarray:
     """Mean contribution per round for one live group (from run_live_group output)."""
     return np.array([np.mean(r["contributions"]) for r in rounds])
