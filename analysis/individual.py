@@ -68,16 +68,49 @@ def d4_strata(results: list[dict]) -> list[str]:
     return out
 
 
-def agent_table(results: list[dict], experiment: str = EXPERIMENT, strata: str | None = None) -> pd.DataFrame:
+def retried_out_of_block(results: list[dict]) -> list[bool]:
+    """True for a record of block 0 that was not run in the first pass (the 11 gpt-oss units of D3, which
+    failed on HTTP 429 in block 0 and were completed in the second pass). Read from pass_started_ts; the
+    resumed flag is not used. Raises if a record has no pass_started_ts."""
+    missing = [r.get("unit_id") for r in results if r.get("pass_started_ts") is None]
+    if missing:
+        raise ValueError(f"{len(missing)} records have no pass_started_ts (first: {missing[0]!r})")
+    first = min(float(r["pass_started_ts"]) for r in results) if results else None
+    return [int(r["block"]) == 0 and float(r["pass_started_ts"]) != first for r in results]
+
+
+# The sensitivity analyses of deviations.md D3 / D4 as keyword arguments of pressure_effects (and agent_table).
+# None of them is the default: pressure_effects(results) is the pre-registered analysis.
+SENSITIVITY = {
+    "a": {"strata": "d4"},            # D4 (a): 5 strata in place of the 3 blocks
+    "b": {"drop_blocks": (1,)},       # D3 (b): without block 1
+    "c": {"drop_retried": True},      # D3 (c): without the block 0 units retried in the second pass (gpt-oss)
+    "d": {"drop_blocks": (2,)},       # D4 (d): without block 2
+}
+
+
+def agent_table(results: list[dict], experiment: str = EXPERIMENT, strata: str | None = None,
+                drop_blocks: tuple = (), drop_retried: bool = False) -> pd.DataFrame:
     """One row per valid agent from driver result records (results.jsonl). Raises if any record
     belongs to another experiment: contrasts never borrow a control from elsewhere.
 
-    strata: None (the pre-registered analysis) keeps `block` as the design block. "d4" replaces it by the
-    index of the record's D4 stratum (0..4, see D4_STRATA), so that every estimator that stratifies on
-    `block` uses the 5 strata; the design block is kept in `design_block` and the name in `stratum`."""
+    The defaults give the pre-registered table. The other arguments are the sensitivity analyses (SENSITIVITY):
+
+    strata: None keeps `block` as the design block. "d4" replaces it by the index of the record's D4 stratum
+    (0..4, see D4_STRATA), so that every estimator that stratifies on `block` uses the 5 strata; the design
+    block is kept in `design_block` and the name in `stratum`.
+    drop_blocks: design-block labels whose records are left out (D3 (b): (1,); D4 (d): (2,)).
+    drop_retried: leave out the block 0 records run after the first pass (D3 (c), see retried_out_of_block).
+
+    Strata and retried units are worked out on all the records passed in, before anything is dropped."""
     if strata not in (None, "d4"):
         raise ValueError(f"unknown strata {strata!r}; use None or 'd4'")
+    drop_blocks = {int(b) for b in drop_blocks}
+    unknown = drop_blocks - {int(r["block"]) for r in results}
+    if unknown:
+        raise ValueError(f"drop_blocks: no record has block {sorted(unknown)}")
     stratum_of = d4_strata(results) if strata == "d4" else None
+    retried = retried_out_of_block(results) if drop_retried else None
     other = sorted({r.get("experiment") for r in results} - {experiment})
     if other:
         raise ValueError(f"records from {other} passed to the {experiment} analysis; "
@@ -86,7 +119,9 @@ def agent_table(results: list[dict], experiment: str = EXPERIMENT, strata: str |
     for i, r in enumerate(results):
         if r["type"] not in ("sm", "oneshot") or not r.get("valid") or r.get("value") is None:
             continue
-        row = {"model": r["model"], "label": r["label"], "block": int(r["block"]), "type": r["type"],
+        if int(r["block"]) in drop_blocks or (retried is not None and retried[i]):
+            continue
+        row ={"model": r["model"], "label": r["label"], "block": int(r["block"]), "type": r["type"],
                "exploratory": bool(r.get("exploratory"))}
         if stratum_of is not None:
             row.update(design_block=row["block"], stratum=stratum_of[i], block=D4_STRATA.index(stratum_of[i]))
@@ -139,12 +174,18 @@ def holm(pvalues: list[float]) -> list[float]:
     return adj
 
 
-def pressure_effects(results: list[dict], n_boot: int = 5000, seed: int = 0, strata: str | None = None) -> pd.DataFrame:
+def pressure_effects(results: list[dict], n_boot: int = 5000, seed: int = 0, strata: str | None = None,
+                     drop_blocks: tuple = (), drop_retried: bool = False) -> pd.DataFrame:
     """One row per model x treatment cell x outcome: treatment minus its own Exp. 2 control.
 
-    strata: None is the pre-registered analysis (stratified on the 3 design blocks). "d4" is sensitivity
-    analysis (a) of deviations.md D4: the same estimator stratified on the 5 strata of d4_strata; per_block
-    is then keyed by stratum index (position in D4_STRATA).
+    pressure_effects(results) is the pre-registered analysis (all records, stratified on the 3 design
+    blocks). The sensitivity analyses of deviations.md D3 / D4 use the same estimator with one option each,
+    pressure_effects(results, **SENSITIVITY[key]):
+
+      "a"  strata="d4"        the 5 strata of d4_strata; per_block is keyed by stratum index (D4_STRATA)
+      "b"  drop_blocks=(1,)   without block 1
+      "c"  drop_retried=True  without the block 0 units retried in the second pass (only gpt-oss has any)
+      "d"  drop_blocks=(2,)   without block 2
 
     Columns: model, channel, label, control, outcome, n, n_control, diff, ci_lo, ci_hi (uncorrected 95%),
     p (regression with block), p_holm (urgency channel only: Holm over the six paraphrases within
@@ -156,7 +197,7 @@ def pressure_effects(results: list[dict], n_boot: int = 5000, seed: int = 0, str
       decided_by        "ci" | "holm" | "none (...)": which of the two is the verdict for this row.
       shows_effect      the verdict under decided_by; None where no confirmatory rule applies.
     """
-    df = agent_table(results, strata=strata)
+    df = agent_table(results, strata=strata, drop_blocks=drop_blocks, drop_retried=drop_retried)
     out = []
     for model, dm in df.groupby("model"):
         for label in sorted(dm.label.unique()):

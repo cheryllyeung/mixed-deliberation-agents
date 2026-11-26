@@ -75,3 +75,87 @@ def test_pressure_effects_with_d4_strata_uses_five_strata_and_default_is_unchang
     bare = [{k: v for k, v in r.items() if k not in ("pass_started_ts", "resumed")} for r in recs]
     again = pressure_effects(bare, n_boot=100).set_index("outcome").loc["unconditional"]
     assert again["diff"] == pre["diff"] and (again["ci_lo"], again["ci_hi"]) == (pre["ci_lo"], pre["ci_hi"])
+
+
+# --- D3 (b), D3 (c) and D4 (d): the other sensitivity options, next to the 5-strata option ---
+
+from analysis.individual import SENSITIVITY, retried_out_of_block  # noqa: E402
+
+
+def by_block(label, values, model="m"):
+    """Synthetic records with a chosen unconditional contribution per unit. values: {(block, pass): [u, ...]}."""
+    out = []
+    for (b, ts), us in values.items():
+        for u in us:
+            out.append({"experiment": "exp2", "model": model, "label": label, "type": "sm", "block": b,
+                        "valid": True, "unit_id": f"{model}|{label}|{len(out)}", "pass_started_ts": ts,
+                        "resumed": ts != P1, "value": [u, [u] * 21]})
+    return out
+
+
+def _diff(recs, model="m", **kw):
+    e = pressure_effects(recs, n_boot=50, **kw)
+    return e[(e.model == model) & (e.outcome == "unconditional")].iloc[0]
+
+
+# control is 10 everywhere; the treatment differs by block and, in block 0, for the retried unit
+CTRL = {(0, P1): [10, 10, 10], (0, P2): [10], (1, P1): [10, 10], (1, P2): [10, 10], (2, P2): [10, 10], (2, P3): [10, 10]}
+TREAT = {(0, P1): [12, 12, 12], (0, P2): [20], (1, P1): [14, 14], (1, P2): [14, 14], (2, P2): [6, 6], (2, P3): [6, 6]}
+
+
+def test_sensitivity_keys_and_default():
+    assert SENSITIVITY == {"a": {"strata": "d4"}, "b": {"drop_blocks": (1,)}, "c": {"drop_retried": True},
+                           "d": {"drop_blocks": (2,)}}
+    recs = by_block("control", CTRL) + by_block("budget_severe", TREAT)
+    pre = _diff(recs)
+    assert pre["n"] == 12 and pre["n_control"] == 12 and sorted(pre["per_block"]) == [0, 1, 2]
+    assert pre["diff"] == pytest.approx((3 * 12 + 20 + 4 * 14 + 4 * 6) / 12 - 10)
+    # the default reads neither pass_started_ts nor resumed
+    bare = [{k: v for k, v in r.items() if k not in ("pass_started_ts", "resumed")} for r in recs]
+    assert _diff(bare)["diff"] == pre["diff"]
+
+
+def test_b_and_d_drop_one_design_block():
+    recs = by_block("control", CTRL) + by_block("budget_severe", TREAT)
+    b = _diff(recs, **SENSITIVITY["b"])
+    assert sorted(b["per_block"]) == [0, 2] and b["n"] == 8 and b["n_control"] == 8
+    assert b["diff"] == pytest.approx((3 * 12 + 20 + 4 * 6) / 8 - 10)
+    d = _diff(recs, **SENSITIVITY["d"])
+    assert sorted(d["per_block"]) == [0, 1] and d["n"] == 8 and d["n_control"] == 8
+    assert d["diff"] == pytest.approx((3 * 12 + 20 + 4 * 14) / 8 - 10)
+    # both stretches of the dropped block go, whatever the pass; the retried block 0 unit stays
+    t = agent_table(recs, **SENSITIVITY["d"])
+    assert set(t.block) == {0, 1} and len(t) == 16
+    with pytest.raises(ValueError, match="no record has block"):
+        agent_table(recs, drop_blocks=(7,))
+
+
+def test_c_drops_only_block_0_units_run_after_the_first_pass():
+    recs = by_block("control", CTRL) + by_block("budget_severe", TREAT)
+    flags = retried_out_of_block(recs)
+    assert sum(flags) == 2 and all(r["block"] == 0 and r["pass_started_ts"] == P2 for r, f in zip(recs, flags) if f)
+    # units of blocks 1 and 2 run in later passes are not "retried": they are the resumed stretches of D3 / D4
+    assert not any(f for r, f in zip(recs, flags) if r["block"] != 0)
+    c = _diff(recs, **SENSITIVITY["c"])
+    assert c["n"] == 11 and c["n_control"] == 11 and sorted(c["per_block"]) == [0, 1, 2]
+    assert c["diff"] == pytest.approx((3 * 12 + 4 * 14 + 4 * 6) / 11 - 10)
+    assert c["per_block"][0] == pytest.approx(2.0) and _diff(recs)["per_block"][0] == pytest.approx(4.0)
+    # the resumed flag is not read
+    flipped = [{**r, "resumed": not r["resumed"]} for r in recs]
+    assert retried_out_of_block(flipped) == flags
+    with pytest.raises(ValueError, match="no pass_started_ts"):
+        retried_out_of_block([{k: v for k, v in recs[0].items() if k != "pass_started_ts"}])
+    # a model with no retried unit gets the same answer with and without the option
+    other = {k: v for k, v in CTRL.items() if k != (0, P2)}
+    recs2 = recs + by_block("control", other, model="o") + by_block("budget_severe", {k: [8] * len(v) for k, v in other.items()}, model="o")
+    assert _diff(recs2, model="o", **SENSITIVITY["c"])["diff"] == _diff(recs2, model="o")["diff"] == pytest.approx(-2.0)
+    assert _diff(recs2, model="o", **SENSITIVITY["c"])["n"] == 11
+
+
+def test_options_combine_and_strata_are_fixed_before_dropping():
+    recs = by_block("control", CTRL) + by_block("budget_severe", TREAT)
+    # without block 2 the third pass has no record left, but the strata were assigned on all records
+    t = agent_table(recs, strata="d4", drop_blocks=(2,))
+    assert sorted(set(t.stratum)) == ["0", "1_after", "1_before"] and len(t) == 16
+    a = _diff(recs, **SENSITIVITY["a"])
+    assert sorted(a["per_block"]) == [0, 1, 2, 3, 4] and a["diff"] == _diff(recs)["diff"]
