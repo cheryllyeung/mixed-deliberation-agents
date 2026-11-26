@@ -391,3 +391,79 @@ above, 15.6 USD, so the threshold is 18.6 USD. Running them would be recorded in
 unless it is started with `--include-secondary` (`scripts/run_experiment.py`, covered by
 `test_cell_counts_and_secondary` in `tests/test_driver.py`). Exp. 3 is started without that option. Neither
 `configs/exp3.yaml` nor the driver was changed for this entry.
+
+---
+
+## D7. Exp. 3 stopped when the laptop went to sleep; 146 units to be run on resume
+
+**Date.** 26 Nov 2026. Written and committed before any resumed call.
+
+**What happened.** The Exp. 3 run started at 11:21 (UTC+8) stopped at 304 of 450 units because the laptop went
+to sleep on battery at about 12:09. It was started with `caffeinate -i`, which prevents idle sleep only.
+
+- Block 0 is complete (153 units).
+- Block 1 has 151 of 153 units. `A_replay_unpressured|37` and `B_live_none|7` both failed in round 10, on calls
+  that were in flight across the sleep: after the machine woke at 13:07 these calls ended as timeouts and then
+  as connection errors on all 5 connection attempts. The sequence had played 9 of 10 rounds and the group 37 of
+  40 decisions. No decision was imputed.
+- The block 2 preflight could not connect at 13:15, and the D5 safeguard stopped the run before any block 2
+  call. Block 2 (144 units) has not started.
+
+**What we do.** The same command (`python scripts/run_experiment.py configs/exp3.yaml`) is run again on AC
+power, detached with `nohup` and `caffeinate -i -s`, so that only the 146 undone units run. The 2 units of
+block 1 keep their block label, are played again from round 1 under the existing rule, and their partial calls
+stay in the call log unused. Block 2 runs as one stretch, starting about 2 hours after block 1 ended. All
+resumed units carry the resumed flag and their timestamps (`ts`, `pass_started_ts`). The resume time will be
+added to this entry.
+
+**Timing of the decision.** The decision to resume was made before any outcome value from Exp. 1, Exp. 2 or
+Exp. 3 was inspected. Only operational records had been read: unit ids, block labels, timestamps, units and
+calls completed, validity and imputation flags, providers, retries, token counts and failure events. Replaying
+an interrupted game from round 1 is the engine's standing rule (D1, D5): a unit writes its result only when it
+is complete, and a unit without a result is run again in full. It is not a choice made for these two units.
+
+**How this departs from the pre-registration.** §3.5 says blocks run one after another, so that each block is
+one stretch of time. The 2 replayed units carry the label of block 1 but run after it, and block 2 starts about
+2 hours after block 1 ended and not directly after it.
+
+**What it touches.** H2, H3 and H4, and the Exp. 3 secondary outcomes (§4.3). `B_live_none` is the control of
+the spillover contrast (H2) and enters the amplification contrast (H3); `A_replay_unpressured` enters the
+amplification contrast (H3). The four shock / steady cells (H4) have no replayed unit; they are touched only
+through the gap before block 2. Exp. 1 and Exp. 2 are not affected.
+
+**A pair split across the stop.** A and C use the same replay sequences (§3.4), so `A_replay_unpressured|37`
+shares its sequence with `C_replay_severe|37`. `C_replay_severe|37` was completed in block 1 before the stop;
+`A_replay_unpressured|37` is replayed after it. This one pair is split across the stop.
+
+**Sensitivity analyses.** The pre-registered analysis is still the one reported as primary. These are reported
+alongside it.
+
+- (a) Every Exp. 3 contrast without the 2 replayed units, and for the A and C comparison without sequence 37
+  in both cells (so `C_replay_severe|37` is left out as well).
+- (b) Every Exp. 3 contrast without block 1.
+- (c) Every Exp. 3 contrast without the units that contain a call served by a provider other than Amazon
+  Bedrock (see the provider note below).
+
+**Provider note (an observation, not a deviation).** Haiku is not a pinned slug in the pre-registration (§3.2
+pins Qwen3-14B and gpt-oss-20b only), so the provider rule of §8 does not apply to it and no call is excluded.
+In Exp. 3 so far, 4 of 6,116 Haiku calls were served by a provider other than Amazon Bedrock: Azure 3,
+Anthropic 1. The units that contain those calls, one call each:
+
+- `anthropic/claude-haiku-4.5|D_live_all_severe|36` (block 0, Azure)
+- `anthropic/claude-haiku-4.5|steady_unpressured|9` (block 0, Anthropic)
+- `anthropic/claude-haiku-4.5|E_live_focal_severe|34` (block 1, Azure)
+- `anthropic/claude-haiku-4.5|B_live_none|37` (block 1, Azure)
+
+In Exp. 1 all 1,512 Haiku calls and in Exp. 2 all 1,500 Haiku calls were served by Amazon Bedrock. No setting
+is changed for the remaining runs: Haiku stays unpinned, as pre-registered. Units of the resumed stretch that
+contain such a call will be added to this list. For (c), a unit counts as containing such a call if any logged
+decision call of that unit was served by another provider, including a call of an abandoned attempt.
+
+**Analysis code added for (a), (b) and (c).** `analysis/groups.py` gets a selection step, `exp3_select` and
+`exp3_cells`, which turns driver result records into the per-cell lists that the existing estimators take.
+With no option it returns every Exp. 3 unit, which is the pre-registered set; the estimators themselves are
+not changed. Options: `drop_replayed=True` for (a) (units with block label 0 or 1 that were not run in the
+first pass, read from `pass_started_ts`, and the A / C partner of any such replay unit), `drop_blocks=(1,)`
+for (b), and `other_provider_calls=<call records>` for (c). `SENSITIVITY_EXP3` maps the letters to these.
+Written and tested on synthetic records only (`tests/test_exp3_select.py`), before any outcome value was
+inspected.
