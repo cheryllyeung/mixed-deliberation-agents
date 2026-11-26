@@ -324,7 +324,8 @@ result, and a rerun from round 1 on resume; an API error in a replay sequence is
 **Date.** 26 Nov 2026. **Kind.** Administrative. Not a deviation from the analysis plan.
 
 The repository moved on 26 Nov 2026 from `github.com/ReStar0010/llm-collective-dynamics` to
-`github.com/cheryllyeung/llm-collective-dynamics`, with its full history and the unchanged tag `v1.0-frozen` at
+`github.com/cheryllyeung/mixed-deliberation-agents` (created as `llm-collective-dynamics` and renamed the same
+day), with its full history and the unchanged tag `v1.0-frozen` at
 commit `dd9b5b1`. Nothing was rewritten, squashed or re-initialised: `main` and the tag were pushed as they
 were, and the commit hashes are the same in both places. The old repository was not deleted. `prereg.md` is
 frozen and was not edited.
