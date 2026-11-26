@@ -7,6 +7,9 @@ The pre-registered analysis is still reported in every case. The tag is never mo
 Entries marked "bug fix" do not change what the model sees or how outcomes are computed; under §11 they are
 logged here but are not deviations from the analysis plan.
 
+Entries marked "administrative" record a change to where the project is kept. They are not deviations from the
+analysis plan.
+
 ---
 
 ## D1. Exp. 1 interrupted by the API key's spending limit; 70 units to be run on resume
@@ -192,7 +195,8 @@ original block label and carry the resumed flag (`resumed: true` on the result r
 of the unit) and their timestamps (`ts`, `pass_started_ts`). Block 2 is therefore split by a gap of about 15
 hours. The two stretches of block 2 are told apart by `pass_started_ts`, because the units of the first stretch
 also carry `resumed: true` (they ran in the D3 resume). The safeguard in D5 is in place before this resume.
-The resume time will be added to this entry when it happens.
+
+**Resume date.** 26 Nov 2026, 10:16 (UTC+8), started with `nohup` and `caffeinate -i`, detached from the editor.
 
 **Timing of the decision.** The decision to resume was made before any outcome value from Exp. 2 was
 inspected. Up to that point only operational records had been read: unit ids, block labels, timestamps, units
@@ -288,3 +292,15 @@ back-off and their own budget; 10 failures in a row stop the run, nothing is sen
 exactly the undone units once; a completed call resets the count; a preflight that cannot connect stops the
 run before any experimental prompt; a connection error inside a live group produces no imputed decision, no
 result, and a rerun from round 1 on resume; an API error in a replay sequence is not imputed.
+
+---
+
+## A1. Administrative: repository moved to a new GitHub account
+
+**Date.** 26 Nov 2026. **Kind.** Administrative. Not a deviation from the analysis plan.
+
+The repository moved on 26 Nov 2026 from `github.com/ReStar0010/llm-collective-dynamics` to
+`github.com/cheryllyeung/llm-collective-dynamics`, with its full history and the unchanged tag `v1.0-frozen` at
+commit `dd9b5b1`. Nothing was rewritten, squashed or re-initialised: `main` and the tag were pushed as they
+were, and the commit hashes are the same in both places. The old repository was not deleted. `prereg.md` is
+frozen and was not edited.
