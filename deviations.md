@@ -162,8 +162,129 @@ reported alongside it.
 
 - (a) Every Exp. 2 contrast re-estimated with block 1 split into two strata, before and after the stop, so 4
   strata in total.
+  **Superseded on 26 Nov 2026 by D4 (a)**, which covers both stops with 5 strata. The 4-strata version is not
+  reported. This was decided before any Exp. 2 outcome value was inspected.
 - (b) Every Exp. 2 contrast re-estimated without block 1.
 - (c) The gpt-oss contrasts with and without the 11 retried units.
 
 A confirmatory result is described as robust only if its sign and CI verdict agree across the pre-registered
-analysis and (a).
+analysis and (a). From 26 Nov 2026 "(a)" here means the 5-strata version in D4.
+
+---
+
+## D4. Exp. 2 resume lost its network connection during block 2; 733 units to be run on a second resume
+
+**Date.** 26 Nov 2026.
+
+**What happened.** The Exp. 2 resume started on 25 Nov at 17:18 (UTC+8) (D3) lost its network connection
+between 18:37 and 18:40. All 733 units not yet run failed with `APIConnectionError` after 3 retries each, and
+the pass ended normally at 18:40 (no HTTP 402, no abort record). The stop is at 3,267 of 4,000 units.
+
+- Blocks 0 and 1 are complete. The 11 gpt-oss units of block 0 that D3 left to be retried were completed in
+  that pass.
+- Block 2 started at 18:07; its last completed unit is at 18:34. It has 587 of 1,320 units done: Haiku 233 of
+  495, gpt-oss 195 of 462, Qwen 159 of 363.
+- All 733 undone units are in block 2: Haiku 262, gpt-oss 267, Qwen 204.
+
+**What we do.** The same command (`python scripts/run_experiment.py configs/exp2.yaml`) is run again on
+26 Nov, detached with `nohup` and `caffeinate -i`, so that only the 733 undone units run. They keep their
+original block label and carry the resumed flag (`resumed: true` on the result record and on every call record
+of the unit) and their timestamps (`ts`, `pass_started_ts`). Block 2 is therefore split by a gap of about 15
+hours. The two stretches of block 2 are told apart by `pass_started_ts`, because the units of the first stretch
+also carry `resumed: true` (they ran in the D3 resume). The safeguard in D5 is in place before this resume.
+The resume time will be added to this entry when it happens.
+
+**Timing of the decision.** The decision to resume was made before any outcome value from Exp. 2 was
+inspected. Up to that point only operational records had been read: unit ids, block labels, timestamps, units
+and calls completed, validity flags, providers, retries, token counts and failure events.
+
+**How this departs from the pre-registration.** §3.5 says blocks run one after another, so that each block is
+one stretch of time. Block 2 now consists of two stretches, before and after the stop, about 15 hours apart.
+With D3, two of the three blocks of Exp. 2 are split.
+
+**Hypotheses touched.** H1a, H1b and H1c (all three models), and the exploratory stakes (threat) contrasts
+(Haiku and gpt-oss). Every Exp. 2 contrast uses block 2. Exp. 1 and Exp. 3 are not affected.
+
+**Block 2 at the stop, per model and cell** (from unit ids and timestamps only; 33 units planned per cell;
+done before the stop / remaining for the resumed stretch):
+
+| Cell | Haiku | gpt-oss | Qwen |
+|---|---|---|---|
+| `control` (control for the compute-constraint contrasts) | 15 / 18 | 18 / 15 | 15 / 18 |
+| `budget_moderate` | 13 / 20 | 10 / 23 | no cell |
+| `budget_severe` | 9 / 24 | no cell | 16 / 17 |
+| `neutral` (control for the text contrasts) | 18 / 15 | 17 / 16 | 15 / 18 |
+| `urgency_low_1` | 13 / 20 | 13 / 20 | 13 / 20 |
+| `urgency_low_2` | 16 / 17 | 11 / 22 | 14 / 19 |
+| `urgency_low_3` | 21 / 12 | 18 / 15 | 10 / 23 |
+| `urgency_high_1` | 16 / 17 | 13 / 20 | 14 / 19 |
+| `urgency_high_2` | 13 / 20 | 9 / 24 | 17 / 16 |
+| `urgency_high_3` | 14 / 19 | 15 / 18 | 14 / 19 |
+| `threat_1` (exploratory) | 16 / 17 | 15 / 18 | no cell |
+| `threat_2` (exploratory) | 16 / 17 | 13 / 20 | no cell |
+| `threat_3` (exploratory) | 19 / 14 | 16 / 17 | no cell |
+| `rrr_forced_delay` (control for the one-shot contrast) | 15 / 18 | 13 / 20 | 17 / 16 |
+| `rrr_time_pressure` | 19 / 14 | 14 / 19 | 14 / 19 |
+| All cells | 233 / 262 (47% done) | 195 / 267 (42% done) | 159 / 204 (44% done) |
+
+As in D3, the stop fell at a point of the random within-block order that does not depend on the cell, so the
+split is not the same in every cell: the share done before the stop ranges from 27% to 64% across cells (9 to
+21 of 33 units). The largest gaps between a cell and its own control are: gpt-oss `budget_moderate` 10 of 33
+against `control` 18 of 33; gpt-oss `urgency_high_2` 9 against `neutral` 17; Haiku `budget_severe` 9 against
+`control` 15; gpt-oss `urgency_low_2` 11 against `neutral` 17; Haiku `urgency_high_2` and `urgency_low_1` 13
+against `neutral` 18; Qwen `urgency_low_3` 10 against `neutral` 15. A difference between the two stretches of
+block 2 could therefore enter these contrasts, which is what sensitivity analysis (a) addresses.
+
+**Sensitivity analyses.** The pre-registered analysis is still the one reported as primary. These are reported
+alongside it. This list replaces the list in D3.
+
+- (a) Every Exp. 2 contrast re-estimated with 5 strata: block 0, block 1 before its stop, block 1 after its
+  stop, block 2 before its stop, block 2 after its stop. This one version covers both stops and supersedes
+  D3 (a).
+- (b) Every Exp. 2 contrast re-estimated without block 1 (kept from D3).
+- (c) The gpt-oss contrasts with and without the 11 retried units of block 0 (kept from D3).
+- (d) Every Exp. 2 contrast re-estimated without block 2.
+
+A confirmatory result is described as robust only if its sign and CI verdict agree between the pre-registered
+analysis and the 5-strata version (a).
+
+---
+
+## D5. Bug fix: longer back-off on connection errors; stop the whole run after 10 connection failures in a row
+
+**Date.** 26 Nov 2026. **Kind.** Bug fix (§11): it does not change what the model sees in any call, and it
+does not change how any outcome is computed. Made before the D4 resume.
+
+**Reason.** In D4 the driver kept going after the network was lost. Each call gave up after 3 attempts with
+waits of 1 and 2 seconds, so in about 3 minutes every remaining unit was marked failed and the pass ended.
+
+**Change.**
+
+- `engine/models.py`: a connection error (no HTTP response; `APIConnectionError` that is not a timeout) has
+  its own retry budget and a longer back-off: 5 attempts with waits of 10, 20, 40 and 80 seconds (cap 120),
+  about 2.5 minutes per call. Each failed attempt is logged as `event = attempt_connection` with its
+  `backoff_s`. A call whose 5 attempts all fail raises `ConnectionFailed`. Timeouts, HTTP 429 and other errors
+  keep their existing budgets and waits.
+- `scripts/run_experiment.py`: the driver counts calls that end in `ConnectionFailed`, across all models and
+  units. Any completed call resets the count. At 10 in a row the driver stops the whole run: no further call
+  is sent, units that had not finished stay undone and are run on resume, `errors.jsonl` gets a `run_aborted`
+  line, and the command exits with a non-zero status. The up to 9 units whose call failed before the stop
+  are recorded in `errors.jsonl` and also stay undone.
+- Preflight: if the preflight call of a block cannot connect on all 5 attempts, the run stops before the block
+  begins.
+
+**No imputed decision from an API error (confirmed, not changed).** An API or connection error is never turned
+into a decision. Carry-forward imputation (§8) applies only to an answer that was received and could not be
+parsed. When a call inside a live group or a replay sequence fails, the error leaves the game loop, no result
+is written for the unit, and on resume the group or sequence is played again from round 1. Its partial calls
+stay in the call log and are not used. This was already the behaviour (D1: two live groups restarted from
+round 1); it now has its own tests.
+
+**Expected impact.** None on outcomes. A network drop of up to about 2.5 minutes is waited out inside the
+call. In a longer one the run stops with the remaining units undone and not marked failed.
+
+**Tests.** `tests/test_driver.py`, with a mocked client and no API call: connection errors use the longer
+back-off and their own budget; 10 failures in a row stop the run, nothing is sent afterwards, and a resume runs
+exactly the undone units once; a completed call resets the count; a preflight that cannot connect stops the
+run before any experimental prompt; a connection error inside a live group produces no imputed decision, no
+result, and a rerun from round 1 on resume; an API error in a replay sequence is not imputed.
