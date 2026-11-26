@@ -274,7 +274,16 @@ code, so a further stop cannot enter a stratum without a new entry here.
 `block` and `pass_started_ts` and never reads `resumed`, and an optional argument `strata="d4"` on
 `agent_table` and `pressure_effects`, which runs the same estimator with the 5 strata in place of the 3
 blocks. The default is unchanged, so the pre-registered analysis runs exactly as frozen. Written and tested
-on synthetic records only (`tests/test_engine.py`), before any Exp. 2 outcome value was inspected.
+on synthetic records only (`tests/test_strata.py`), before any Exp. 2 outcome value was inspected.
+
+**Analysis code added for (b), (c) and (d) (26 Nov 2026).** The same two functions get two more optional
+arguments: `drop_blocks` leaves out the records of the named design blocks ((b): block 1; (d): block 2), and
+`drop_retried=True` leaves out the block 0 records that were not run in the first pass ((c): the 11 gpt-oss
+units; read from `pass_started_ts`, not from `resumed`; no other model has such a unit, so its estimates do
+not change). `SENSITIVITY` in `analysis/individual.py` maps the letters a to d to these arguments. The estimator
+is the same in all four. Strata and retried units are worked out on all records before any are dropped. The
+default call is unchanged, so the pre-registered analysis runs exactly as frozen. Written and tested on
+synthetic records only (`tests/test_strata.py`), before any outcome value from Exp. 1, 2 or 3 was inspected.
 
 ---
 
