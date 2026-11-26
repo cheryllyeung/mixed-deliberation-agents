@@ -341,3 +341,44 @@ Simulations" to "Does Pressure on One Agent Spread? Decision Pressure and Cooper
 Stanley Tsai left the project. From this date all runs, analysis and reporting are by Cheryl Yeung. The
 hypotheses, design and analysis plan in `prereg.md` are unchanged. `prereg.md` is frozen and was not edited: it
 keeps the original title and both names. The git history was not rewritten and no commit was removed.
+
+---
+
+## D6. Exp. 3: the secondary (moderate-level) cells are not run
+
+**Date.** 26 Nov 2026. Written and committed before any Exp. 3 call.
+
+**What changes.** The secondary Exp. 3 cells are not run: the moderate compute constraint (Haiku budget 1024)
+in C, D, E and in shock / steady, 30 per cell (`C_replay_moderate`, `D_live_all_moderate`,
+`E_live_focal_moderate`, `shock_moderate`, `steady_moderate`; 150 units, 3,300 calls). The primary cells at the
+severe level run exactly as pre-registered: A, B, C, D, E and the four shock / steady cells, 50 per cell (450
+units, 9,000 calls), in 3 blocks, with the pre-registered seeds, order seed and replay sequences.
+
+**Reason.** Budget. The approved API budget covers the primary cells (estimate 37.8 USD) but not the primary
+and the secondary cells together (53.4 USD).
+
+**Timing of the decision.** The decision was made before any outcome value from Exp. 1, Exp. 2 or Exp. 3 was
+inspected. Up to this point only operational records have been read: unit ids, block labels, timestamps, units
+and calls completed, validity flags, providers, retries, token counts and failure events.
+
+**How this departs from the pre-registration.** §3.4 lists the moderate level in Exp. 3 as secondary, "run only
+if time allows". The cells are dropped for budget, not for time, and §11 counts dropping a condition as a
+deviation, so it is recorded here.
+
+**Expected impact.**
+
+- H2, H3 and H4 are single pre-specified contrasts at the severe level (§2.1). They use the primary cells only
+  and are unaffected.
+- What is lost is the secondary group-level comparison at the moderate level. No dose-response statement can
+  be made at the group level. This is reported as a limitation.
+- The Exp. 4 gate (§10) does not use the secondary cells.
+
+**Rule fixed now.** The secondary cells are run later only if, after all primary cells are complete, the key's
+`limit_remaining` exceeds the estimate for the secondary cells by at least 3 USD. If they are run, all five are
+run in full, never a subset. The estimate for the secondary cells is the difference between the two estimates
+above, 15.6 USD, so the threshold is 18.6 USD. Running them would be recorded in a new entry first.
+
+**No code change.** No cell filter was needed. The driver already leaves out cells marked `secondary: true`
+unless it is started with `--include-secondary` (`scripts/run_experiment.py`, covered by
+`test_cell_counts_and_secondary` in `tests/test_driver.py`). Exp. 3 is started without that option. Neither
+`configs/exp3.yaml` nor the driver was changed for this entry.
