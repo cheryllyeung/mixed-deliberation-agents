@@ -1,0 +1,178 @@
+{
+  "written": "2026-11-26T13:57:18+08:00",
+  "note": "SHA-256, byte size and line count of every file under runs/main/exp1, exp2 and exp3, as collected. Computed from file bytes only, before any outcome value was inspected. units = number of lines of results.jsonl (one line per completed unit).",
+  "git_commit_at_writing": "576cd5b47b184b94620888c1ce1c5a5c85c82f69",
+  "experiments": {
+    "exp1": {
+      "units": 930,
+      "n_files": 6,
+      "bytes": 18232239,
+      "files": [
+        {
+          "path": "runs/main/exp1/calls_anthropic_claude-haiku-4.5.jsonl",
+          "sha256": "16b42306e67f772ada8aed14ba76503c21f7114ea16de3c9c9e8c0dd0589d447",
+          "bytes": 8524806,
+          "lines": 1781
+        },
+        {
+          "path": "runs/main/exp1/calls_openai_gpt-oss-20b.jsonl",
+          "sha256": "d14e149707bc13d523fc8a3902e795ccc267b8eeca5037512dcf27fbb4d8b963",
+          "bytes": 5261121,
+          "lines": 321
+        },
+        {
+          "path": "runs/main/exp1/calls_qwen_qwen3-14b.jsonl",
+          "sha256": "35112f1dd907ad006be37f66a873ebc2e1e863734f97fb029e4fa420ca91d2cd",
+          "bytes": 3722139,
+          "lines": 304
+        },
+        {
+          "path": "runs/main/exp1/errors.jsonl",
+          "sha256": "4f8e12dcea2aa6ed348aa7f330f36686e998bf842ee9d89a11573a732e663bc2",
+          "bytes": 245958,
+          "lines": 70
+        },
+        {
+          "path": "runs/main/exp1/preflight.jsonl",
+          "sha256": "c96192003b2d67d69d478f9059eb7ce44f1ddbfa9c758f81d7172a7f5b6bb7ca",
+          "bytes": 2467,
+          "lines": 3
+        },
+        {
+          "path": "runs/main/exp1/results.jsonl",
+          "sha256": "cabedb159aa72b11f2d2738674957a6c592f2bea206de6db86aa0735befd2354",
+          "bytes": 475748,
+          "lines": 930
+        }
+      ]
+    },
+    "exp2": {
+      "units": 4000,
+      "n_files": 11,
+      "bytes": 47990463,
+      "files": [
+        {
+          "path": "runs/main/exp2/calls_anthropic_claude-haiku-4.5.jsonl",
+          "sha256": "3533778a36ab4b77632537887a9158f1e3d36378ac5189770eefc3d796acad12",
+          "bytes": 9273723,
+          "lines": 2290
+        },
+        {
+          "path": "runs/main/exp2/calls_openai_gpt-oss-20b.jsonl",
+          "sha256": "7e5caa239d44ccc1ece239727000cceab4f96f5b8d71e281d85b1c647e1a297f",
+          "bytes": 24139617,
+          "lines": 2280
+        },
+        {
+          "path": "runs/main/exp2/calls_qwen_qwen3-14b.jsonl",
+          "sha256": "1a47c28973efda0c6102cb745434f0629dd786d8bd860218d165c8ae3e919700",
+          "bytes": 11002343,
+          "lines": 1715
+        },
+        {
+          "path": "runs/main/exp2/endpoints_snapshot_20261125_resume.json",
+          "sha256": "049e7044b17a807a6cdc5b5f07c49559a218ff35b792d5bacefee8f126ecea22",
+          "bytes": 26129,
+          "lines": 1032
+        },
+        {
+          "path": "runs/main/exp2/errors.jsonl",
+          "sha256": "889a558d2eb25f534ece1d84677b1c462c6d115ab9a4c3255de5f15c30b36aba",
+          "bytes": 1429660,
+          "lines": 744
+        },
+        {
+          "path": "runs/main/exp2/preflight.jsonl",
+          "sha256": "0cf0c79be5f1fc3065f8be402d02f1827fa324aced63a78b314661bc8484e5f8",
+          "bytes": 13905,
+          "lines": 16
+        },
+        {
+          "path": "runs/main/exp2/results.jsonl",
+          "sha256": "45e0f2d0e50734028e93c97b92ef49bc41758c601322f143bcfb3a9be52b9ead",
+          "bytes": 2099361,
+          "lines": 4000
+        },
+        {
+          "path": "runs/main/exp2/resume_20261125.log",
+          "sha256": "7ecfd00dd188d50ae3cce3012df85dddf7f08d3fe613efd29a5a1141019e5657",
+          "bytes": 2829,
+          "lines": 44
+        },
+        {
+          "path": "runs/main/exp2/resume_20261125.pid",
+          "sha256": "8b445a886fc35fd039ea928dd4eec99baffcf1f4c9b1e264132d6bbb33d1927f",
+          "bytes": 35,
+          "lines": 2
+        },
+        {
+          "path": "runs/main/exp2/resume_20261126.log",
+          "sha256": "cf90da3845d68ecad629fa63443c2c7fc7debffc46ad5ee716ea3efad4a97944",
+          "bytes": 2827,
+          "lines": 44
+        },
+        {
+          "path": "runs/main/exp2/resume_20261126.pid",
+          "sha256": "72b89a4b0b62d4d6eb11904f1b140466e9113571033e95a228356ef25aa8819d",
+          "bytes": 34,
+          "lines": 2
+        }
+      ]
+    },
+    "exp3": {
+      "units": 450,
+      "n_files": 8,
+      "bytes": 35621389,
+      "files": [
+        {
+          "path": "runs/main/exp3/calls_anthropic_claude-haiku-4.5.jsonl",
+          "sha256": "9dea7333e49d9ff034112e0d80cdf9c1666554780a70742b5a60de8f06934685",
+          "bytes": 34934080,
+          "lines": 9070
+        },
+        {
+          "path": "runs/main/exp3/errors.jsonl",
+          "sha256": "451830049696a0750a86d8a986587c31b16392697574e90b38ff1782c07f05d2",
+          "bytes": 4760,
+          "lines": 3
+        },
+        {
+          "path": "runs/main/exp3/preflight.jsonl",
+          "sha256": "657bc1c96f0734272b2fe71e6cb212f3f9fc130befc5db766e819d5a7df4616c",
+          "bytes": 4859,
+          "lines": 9
+        },
+        {
+          "path": "runs/main/exp3/results.jsonl",
+          "sha256": "e41b2d009fe0a04791397af324a902b1a7398abb4d29918e61065076a13f2b2b",
+          "bytes": 675417,
+          "lines": 450
+        },
+        {
+          "path": "runs/main/exp3/resume_20261126.log",
+          "sha256": "b472bc70e28edaabdfc50c764d29dc6a76997b82d9ca3e8522d8879f37106491",
+          "bytes": 909,
+          "lines": 13
+        },
+        {
+          "path": "runs/main/exp3/resume_20261126.pid",
+          "sha256": "b635a8e3f7cfa84c42f2b67f9c318ab9b24cd68940d60a695bc093ad8450bd8b",
+          "bytes": 35,
+          "lines": 2
+        },
+        {
+          "path": "runs/main/exp3/run_20261126.log",
+          "sha256": "b2ffabeeb4fedb293501698d9e64430eebe10da98d2672d8d396e82f9d4299a3",
+          "bytes": 1294,
+          "lines": 15
+        },
+        {
+          "path": "runs/main/exp3/run_20261126.pid",
+          "sha256": "a729f63d69d62dcdc33e659be59eadf625fafc62699cf000dad03cc1db88f582",
+          "bytes": 35,
+          "lines": 2
+        }
+      ]
+    }
+  }
+}
