@@ -392,6 +392,16 @@ unless it is started with `--include-secondary` (`scripts/run_experiment.py`, co
 `test_cell_counts_and_secondary` in `tests/test_driver.py`). Exp. 3 is started without that option. Neither
 `configs/exp3.yaml` nor the driver was changed for this entry.
 
+**Note added 26 Nov 2026, about 14:00 (UTC+8): time limit for the secondary cells.** Written after all primary
+cells of Exp. 3 were complete (450 of 450) and while no outcome value from Exp. 1, Exp. 2 or Exp. 3 has been
+inspected. The secondary cells may only be run before any outcome value from Exp. 1, 2 or 3 is inspected.
+
+- If the API budget is raised so that the rule above is met (`limit_remaining` at least 18.6 USD) by 27 Nov
+  2026 12:00 (UTC+8), all five secondary cells are run first, and the analysis starts after them.
+- If not, the secondary cells are not run at all, and the analysis starts without them.
+
+After Exp. 3 the key's `limit_remaining` was 12.89 USD, so at the time of this note the rule is not met.
+
 ---
 
 ## D7. Exp. 3 stopped when the laptop went to sleep; 146 units to be run on resume
