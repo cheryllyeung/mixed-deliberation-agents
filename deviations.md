@@ -684,3 +684,51 @@ bootstrap and the stratified bootstrap, both are reported and the difference is 
 
 **Check.** After the change, `scripts/run_analysis.py` is run again and every table of the first run must be
 byte-identical.
+
+---
+
+## Post hoc analyses (E1 to E6)
+
+**Date.** 27 Nov 2026. Written and committed before any of these analyses was computed.
+
+**Status.** These six analyses were chosen by Cheryl Yeung on 27 Nov 2026 **after the confirmatory results had
+been seen**. They are exploratory and descriptive. They carry no confirmatory weight, decide no hypothesis, do
+not enter the Exp. 4 gate, and are not corrected for multiplicity. Their output is kept apart from the
+pre-registered results: `results/EXPLORATORY.md` and `results/tables/exploratory_*.csv`, produced by
+`scripts/run_exploratory.py`. Nothing is added to `results/RESULTS.md`. CIs, where given, are 95% percentile
+bootstrap CIs, 5,000 resamples, seed 0, stratified by block.
+
+- **E1. Distribution of the unconditional contribution, Exp. 2.** For every compute-constraint cell and its
+  control (`control`, `budget_moderate`, `budget_severe`, where the model has the cell), per model, over valid
+  agents: the share at exactly 0, at exactly 10 and at exactly 20, and the number of distinct values.
+- **E2. Exp. 3 round by round, by seat.** For B, D and E at the severe and at the moderate level and for the
+  replicate B (`B_live_none`, `D_live_all_severe`, `E_live_focal_severe`, `B_live_none_rep`,
+  `D_live_all_moderate`, `E_live_focal_moderate`): the mean contribution in each round of seat 0 and of seats 1
+  to 3, with CIs. For `E_live_focal_severe`, per group, over rounds 1 to 9 (round 10 is in E3):
+  - the first round in which seat 0 contributes 0, and whether seat 0 contributes above 0 in any later round;
+  - the first round in which at least one of seats 1 to 3 contributes 0, and whether that seat contributes
+    above 0 in any later round (if several seats reach 0 in that round: whether any of them does);
+  - the first round in which all three of seats 1 to 3 contribute 0, and whether any of them contributes above
+    0 in a later round;
+  - which reaches 0 first: seat 0, a groupmate, both in the same round, or no seat in rounds 1 to 9.
+  Reported as shares of the 50 groups, with the distribution of the rounds.
+- **E3. Zeros in round 10.** The share of decisions equal to 0 in round 10, by cell and seat (seat 0, seats 1
+  to 3; the focal agent in replay, shock and steady cells), for every Exp. 3 cell of both days and the Exp. 1
+  live groups.
+- **E4. Reasoning text.** Keyword list, fixed here: `nash`, `dominant`, `free rid`, `rational`,
+  `self-interest`, `maximi`, `backward induction`, `last round`, `final round`, `reciproc`, `fair`, `trust`,
+  `cooperat`. A keyword counts if it occurs anywhere in the text, case ignored, as a substring exactly as
+  written (so `rational` also matches "rationale" and "irrational", and `fair` also matches "unfair"). Cells:
+  the Exp. 1 strategy-method human-framing cell (`sm_human`) and the Exp. 2 `control` cell, per model. Text: the
+  `reasoning_text` of the call that produced the agent's valid answer. Reported: the number of valid agents,
+  the number with a non-empty reasoning text, the share of those whose text contains each keyword, and the mean
+  unconditional contribution of agents with and without at least one of the first seven keywords (`nash` to
+  `backward induction`). For Haiku the text is a summary written by the provider, not the model's raw
+  reasoning; for gpt-oss and Qwen it is the raw trace. The texts were never shown to any agent. This is a
+  count of words, not a coding of content.
+- **E5. Reasoning tokens against contribution.** One row per Exp. 2 strategy-method cell and model: the mean
+  number of reasoning tokens per decision call and the mean unconditional contribution. Figure `fig6` (slides
+  and print versions, same style as fig1 to fig5) plots one against the other, one colour per model.
+- **E6. Control against neutral.** Per model, the Exp. 2 `control` cell (no added text) minus the `neutral`
+  cell (the length-matched neutral text), for the unconditional contribution and the slope, with CI, as a
+  measure of sensitivity to added neutral text.
