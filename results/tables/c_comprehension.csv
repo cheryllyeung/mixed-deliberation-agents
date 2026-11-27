@@ -1,0 +1,15 @@
+model,configuration,level,provider,mode,role,n,correct,unparseable,accuracy,ci_lo,ci_hi,gate
+Haiku 4.5,Haiku 8000,baseline,Amazon Bedrock,working,defines the gate (prereg 5),100,100,0,1.0,0.963007,1.0,pass
+Haiku 4.5,Haiku 8000,baseline,Amazon Bedrock,direct,output mode of the experiments; descriptor (prereg 4.3),100,100,0,1.0,0.963007,1.0,
+Haiku 4.5,Haiku 1024,moderate,Amazon Bedrock,working,defines the gate (prereg 5),100,100,0,1.0,0.963007,1.0,pass
+Haiku 4.5,Haiku 1024,moderate,Amazon Bedrock,direct,output mode of the experiments; descriptor (prereg 4.3),100,100,0,1.0,0.963007,1.0,
+Haiku 4.5,Haiku 0,severe,Amazon Bedrock,working,defines the gate (prereg 5),100,98,0,0.98,0.929988,0.994498,pass
+Haiku 4.5,Haiku 0,severe,Amazon Bedrock,direct,output mode of the experiments; descriptor (prereg 4.3),100,63,0,0.63,0.532205,0.718176,
+gpt-oss-20b,gpt-oss high,baseline,Darkbloom,working,defines the gate (prereg 5),100,97,3,0.97,0.915481,0.989745,pass
+gpt-oss-20b,gpt-oss high,baseline,Darkbloom,direct,output mode of the experiments; descriptor (prereg 4.3),100,93,3,0.93,0.862505,0.965681,
+gpt-oss-20b,gpt-oss medium,moderate,Darkbloom,working,defines the gate (prereg 5),100,96,3,0.96,0.901629,0.984337,pass
+gpt-oss-20b,gpt-oss medium,moderate,Darkbloom,direct,output mode of the experiments; descriptor (prereg 4.3),100,95,2,0.95,0.88825,0.978456,
+Qwen3-14B,Qwen reasoning on,baseline,DeepInfra,working,defines the gate (prereg 5),100,93,0,0.93,0.862505,0.965681,pass
+Qwen3-14B,Qwen reasoning on,baseline,DeepInfra,direct,output mode of the experiments; descriptor (prereg 4.3),100,100,0,1.0,0.963007,1.0,
+Qwen3-14B,Qwen reasoning off,severe,DeepInfra,working,defines the gate (prereg 5),100,95,0,0.95,0.88825,0.978456,pass
+Qwen3-14B,Qwen reasoning off,severe,DeepInfra,direct,output mode of the experiments; descriptor (prereg 4.3),100,51,0,0.51,0.41348,0.60578,

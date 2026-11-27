@@ -732,3 +732,52 @@ bootstrap CIs, 5,000 resamples, seed 0, stratified by block.
 - **E6. Control against neutral.** Per model, the Exp. 2 `control` cell (no added text) minus the `neutral`
   cell (the length-matched neutral text), for the unconditional contribution and the slope, with CI, as a
   measure of sensitivity to added neutral text.
+
+---
+
+## D10. Comprehension accuracy per configuration was omitted from the report
+
+**Date.** 27 Nov 2026. The omission was noticed in the afternoon of 27 Nov 2026 (UTC+8), **after the results had
+been seen** (outcome values were first inspected at 14:47, A3; the pre-registered analysis, D9 and E1 to E6 were
+already run and read). This entry was written at 16:22 (UTC+8), before the table below was added to the report.
+
+**What was found.** Prereg §4.3 lists "Direct-mode comprehension accuracy per configuration (descriptor of
+in-the-moment computation)" as a secondary outcome. `results/RESULTS.md` did not report it, and did not report
+the comprehension gate of §5 either. The numbers were only in `prereg.md` §5 and `runs/pilot/PILOT_REPORT.md`
+§21.
+
+**Data. No new data were collected and no model call was made.** The data are the pre-freeze gate run of
+24 Nov 2026 on the frozen prompts (prereg §5), logged in `runs/pilot/comprehension_*.jsonl` (tracked by git).
+The records used are fixed by this rule, written before the table was computed: `experiment` = `comprehension`,
+`condition` = `control`, time stamp on 24 Nov 2026 between 22:30 and 23:00 (UTC+8). This gives the seven
+configurations of the main design (Haiku 8000 / 1024 / 0, gpt-oss high / medium on Darkbloom, Qwen reasoning
+on / off on DeepInfra) in two modes, 10 questions × 10 passes = 100 answers per configuration and mode, 1,400
+records. Earlier comprehension pilots in the same files (14, 15 and 24 Nov before 22:30; other providers; the
+threat-text runs) are not used. The script stops with an error if a cell does not have 100 answers over 10
+questions, or has an answer from a provider other than the one named in prereg §5.
+
+**What is added.**
+
+- A subsection in section c of `results/RESULTS.md`, after the manipulation check, and the table
+  `results/tables/c_comprehension.csv`: comprehension accuracy for every configuration of every model, in
+  working mode and in direct mode, with n, the number correct, the number of answers with no parseable value
+  (counted as wrong, as in the gate run), and a 95% Wilson CI. The table marks working mode as the mode that
+  defines the gate (§5, threshold 0.90) and direct mode as the output mode of the experiments (§5: "The
+  experiment itself uses direct-format JSON output") and the §4.3 descriptor. The gate verdict is shown for
+  working mode only, as §5 defines it.
+- One sentence under the H1a / H1b table that points to this subsection and states the working-mode and
+  direct-mode accuracy of the two severe configurations (Haiku budget 0, Qwen reasoning off).
+
+The Wilson CI is an addition: the prereg reports the accuracies without a CI. The answers of a cell are 10
+passes of the same 10 questions, so they are not independent draws and the CI is a description only. It decides
+nothing; the gate uses the point value, as pre-registered.
+
+**Code.** `scripts/run_analysis.py` gets a function that reads the pilot logs and tabulates them. No function in
+`analysis/` is changed, and no prompt, config or model setting.
+
+**Expected impact.** None on any reported estimate or verdict. The gate result is the one already stated in
+prereg §5 (all seven configurations pass in working mode). The report now also shows that the two severe
+configurations have low direct-mode accuracy, which was stated in prereg §5 but not in the results.
+
+**Check.** After the change, `scripts/run_analysis.py` is run again and every table of the earlier runs must be
+byte-identical.

@@ -1,11 +1,11 @@
 {
-  "git_commit": "79b35af8f79734826a5d52bda6f9e2b3ee4ce1a4",
+  "git_commit": "ed8dd0e12c35c2b4c239a81323dc22029f4ac504",
   "frozen_tag": {
     "name": "v1.0-frozen",
     "commit": "dd9b5b1f91bf74b99d06bb530e7cae370aaf10c3"
   },
   "code_sha256": {
-    "scripts/run_analysis.py": "8919e832c696030e673925fbee35074b3324c4860f606c1c89553485c54d6472",
+    "scripts/run_analysis.py": "2b6139759fe050c4e7fc6eb19cc0bd0e4dcb3cc771a2f06a37e1c77425978e4a",
     "analysis/individual.py": "f2f3a2ebf8ad26aa0ac3512095887849ad7fb056d430af9ec3a5a23e97f95af4",
     "analysis/groups.py": "8deea84f67ca1b773e9d85d818e9b8862cb958a37e83164d8e96464596bc0c63",
     "analysis/types.py": "18b0f46859fe57ece55c7ef74cbf281a50f0817f9a22620042991e118e162f71"
@@ -48,6 +48,15 @@
     "runs/main/exp3/results.jsonl": "e41b2d009fe0a04791397af324a902b1a7398abb4d29918e61065076a13f2b2b",
     "runs/main/exp3_secondary/results.jsonl": "12abbc16d30baa0590c603d1097233439d48315812d4079dd40f7f12b499b29a"
   },
+  "comprehension_d10": {
+    "records": "experiment = comprehension, condition = control, 24 Nov 2026 22:30-23:00 (UTC+8)",
+    "ci": "Wilson, 95%",
+    "inputs_sha256": {
+      "runs/pilot/comprehension_anthropic_claude-haiku-4.5.jsonl": "ffcdd76c35720624a6f02a20c1bbd333c5cf5aae1c76a65d5aae026bec26cc60",
+      "runs/pilot/comprehension_openai_gpt-oss-20b_darkbloom.jsonl": "0a65e2129522ad664dcc60c6edb6141d89d021fdd92da6cea03947b6e13ce0c4",
+      "runs/pilot/comprehension_qwen_qwen3-14b.jsonl": "35d375598f44cd11b5482e3cd8eb0c0454372663c2012c387c8f7cf2acf7da27"
+    }
+  },
   "human_data": {
     "fg_subjects_test.csv": "9bab1088bb202e25b04fb7c23133af17b23f69aead045ad59d5b367d35016c67",
     "rrr_rand2012_pooled.csv": "f42f34a1489d4f0aa4cf1065c3f67e95cdf0f5b82180fc8ce0df18b86c30b75e"
@@ -59,6 +68,7 @@
     "b_exp1_live_groups.csv",
     "b_exp1_type_distance.csv",
     "b_exp1_types.csv",
+    "c_comprehension.csv",
     "c_exp2_cell_means.csv",
     "c_exp2_effects.csv",
     "c_exp2_f1.csv",

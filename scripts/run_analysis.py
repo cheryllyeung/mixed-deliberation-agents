@@ -1,4 +1,4 @@
-"""The pre-registered analysis of Exp. 1-3 in one run (prereg.md, deviations.md D1-D8).
+"""The pre-registered analysis of Exp. 1-3 in one run (prereg.md, deviations.md D1-D10).
 
     python scripts/run_analysis.py            # writes results/RESULTS.md, results/tables/*.csv, results/run_info.json
 
@@ -13,6 +13,7 @@ bootstrap stratified by block (prereg 3.5), 5,000 resamples, seed 0, defined her
 """
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import platform
@@ -624,6 +625,52 @@ def sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+# ------------------------------------------------------------------ comprehension (deviations D10)
+
+# The pre-freeze gate run of 24 Nov 2026 on the frozen prompts (prereg 5). No other record is used.
+COMP_FILES = {HAIKU: "comprehension_anthropic_claude-haiku-4.5.jsonl", GPT: "comprehension_openai_gpt-oss-20b_darkbloom.jsonl",
+              QWEN: "comprehension_qwen_qwen3-14b.jsonl"}
+COMP_WINDOW = ("2026-11-24 22:30", "2026-11-24 23:00")          # UTC+8
+COMP_CONFIGS = [(HAIKU, 8000, "Haiku 8000", "baseline"), (HAIKU, 1024, "Haiku 1024", "moderate"), (HAIKU, 0, "Haiku 0", "severe"),
+                (GPT, "high", "gpt-oss high", "baseline"), (GPT, "medium", "gpt-oss medium", "moderate"),
+                (QWEN, None, "Qwen reasoning on", "baseline"), (QWEN, 0, "Qwen reasoning off", "severe")]
+COMP_PROVIDER = {HAIKU: "Amazon Bedrock", GPT: "Darkbloom", QWEN: "DeepInfra"}      # prereg 5, table
+COMP_MODES = {"working": "defines the gate (prereg 5)", "direct": "output mode of the experiments; descriptor (prereg 4.3)"}
+COMP_N, COMP_QUESTIONS, GATE = 100, 10, 0.90
+
+
+def wilson(k: int, n: int, z: float = 1.959964) -> tuple[float, float]:
+    p = k / n
+    centre = (p + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return centre - half, centre + half
+
+
+def comprehension_table(pilot: Path) -> pd.DataFrame:
+    """Comprehension accuracy per configuration and mode, from the gate run of 24 Nov 2026 (deviations D10)."""
+    tz = timezone(timedelta(hours=8))
+    lo, hi = (datetime.strptime(t, "%Y-%m-%d %H:%M").replace(tzinfo=tz).timestamp() for t in COMP_WINDOW)
+    recs = {m: [r for r in load(pilot / f) if r.get("experiment") == "comprehension" and r.get("condition") == "control"
+                and lo <= float(r["ts"]) < hi] for m, f in COMP_FILES.items()}
+    used = sum(len(v) for v in recs.values())
+    rows = []
+    for model, budget, name, level in COMP_CONFIGS:
+        for mode, role in COMP_MODES.items():
+            cell = [r for r in recs[model] if r["reasoning_budget"] == budget and r["mode"] == mode]
+            providers = {r["provider"] for r in cell}
+            if len(cell) != COMP_N or len({r["question_id"] for r in cell}) != COMP_QUESTIONS or providers != {COMP_PROVIDER[model]}:
+                raise SystemExit(f"comprehension gate run: unexpected records for {name}, {mode}: n={len(cell)}, providers={providers}")
+            k = sum(bool(r["correct"]) for r in cell)
+            w = wilson(k, len(cell))
+            rows.append(dict(model=SHORT[model], configuration=name, level=level, provider=COMP_PROVIDER[model], mode=mode, role=role,
+                             n=len(cell), correct=k, unparseable=sum(r["parsed"] is None for r in cell), accuracy=k / len(cell),
+                             ci_lo=w[0], ci_hi=w[1],
+                             gate=("pass" if k / len(cell) >= GATE else "fail") if mode == "working" else ""))
+    if used != len(rows) * COMP_N:
+        raise SystemExit(f"comprehension gate run: {used} records in the window, {len(rows) * COMP_N} expected")
+    return pd.DataFrame(rows)
+
+
 # ------------------------------------------------------------------ main
 
 def main():
@@ -667,6 +714,8 @@ def main():
     f1 = f1_table(eff)
     rrr = rrr_table(eff, df2)
     tok_cells, tok_checks = manipulation_check(calls["exp2"], results["exp2"])
+    comp_acc = comprehension_table(ROOT / "runs/pilot")           # deviations D10
+    save(comp_acc, "c_comprehension")
     f3_2 = f3_table(df2, "exp2")
     f3 = pd.concat([f3_1, f3_2], ignore_index=True)
     for d, name in ((eff, "c_exp2_effects"), (sens, "c_exp2_sensitivity"), (rob, "c_exp2_robustness_d4"), (h1c, "c_exp2_h1c"),
@@ -912,6 +961,11 @@ def main():
     comp = eff[eff.channel == "compute"].merge(rob[["model", "label", "outcome", "robust_d4"]], on=["model", "label", "outcome"])
     S.append("\n### Confirmatory: H1a (unconditional) and H1b (slope), compute constraint. Decided by: 95% CI excludes 0\n\n" +
              eff_md(comp, {**tail, "ci_excludes_0": "CI excludes 0", "shows_effect": "Supported", "robust_d4": "Robust (D4)", "f2": "F2"}))
+    sev = comp_acc[comp_acc.level == "severe"].set_index(["model", "mode"]).accuracy
+    S.append("\nComprehension of the two severe configurations (Haiku budget 0, Qwen reasoning off): both pass the gate in working "
+             f"mode ({sev[SHORT[HAIKU], 'working']:.2f} and {sev[SHORT[QWEN], 'working']:.2f}) and score "
+             f"{sev[SHORT[HAIKU], 'direct']:.2f} and {sev[SHORT[QWEN], 'direct']:.2f} in direct mode, the output mode used in the "
+             "experiments; see 'Comprehension accuracy per configuration' below in this section.\n")
     urg = eff[eff.channel == "urgency"].merge(rob[["model", "label", "outcome", "robust_d4", "holm_verdict_same"]],
                                               on=["model", "label", "outcome"])
     S.append("\n### Confirmatory: H1c, textual urgency. Decided by: Holm-adjusted p < .05 (six paraphrases per model and outcome)\n\n" +
@@ -936,6 +990,16 @@ def main():
         "ci_hi": "CI hi"}, nd=0))
     S.append("\n" + md(tok_checks, {"model": "Model", "channel": "Channel", "comparison": "Comparison", "values": "Means",
                                      "diff": "Diff", "ci_lo": "CI lo", "ci_hi": "CI hi", "result": "Result", "rule": "Rule"}, nd=0))
+    S.append("\n### Comprehension accuracy per configuration (prereg 4.3 and 5; added by deviations D10)\n\n"
+             "Secondary. Data: the pre-freeze gate run of 24 Nov 2026, 22:33 to 22:46 (UTC+8), on the frozen prompts, in "
+             "`runs/pilot/comprehension_*.jsonl`. No new data were collected. 10 questions x 10 passes = 100 answers per configuration "
+             "and mode. **Working mode defines the gate** (prereg 5: accuracy at least 0.90 in working mode). **Direct mode is the "
+             "output mode the experiments use** (direct-format JSON) and is the descriptor of prereg 4.3; it has no threshold. "
+             "An answer with no parseable value counts as wrong. CIs are 95% Wilson intervals; the 100 answers of a cell are repeated "
+             "passes of the same 10 questions, so the CI is a description only.\n\n" + md(comp_acc, {
+                 "model": "Model", "configuration": "Configuration", "level": "Level", "provider": "Provider", "mode": "Mode",
+                 "role": "Role of the mode", "n": "n", "correct": "Correct", "unparseable": "Unparseable", "accuracy": "Accuracy",
+                 "gate": "Gate (working mode, >= 0.90)"}, ci={"95% Wilson CI": ("ci_lo", "ci_hi", "accuracy")}))
     S.append("\n### Sensitivity analyses of D3 and D4, all contrasts\n\n(a) 5 strata; (b) without block 1; (c) without the 11 retried "
              "gpt-oss units; (d) without block 2.\n\n" + md(sens, {
                  "analysis": "Analysis", "model": "Model", "channel": "Channel", "label": "Cell", "outcome": "Outcome", "n": "n",
@@ -1058,6 +1122,9 @@ def main():
         "random_seeds": {"bootstrap": SEED, "replay sequence draw": 2026, "order_seed exp1": 20261128, "order_seed exp2": 20261201,
                          "order_seed exp3": 20261202},
         "inputs_sha256": {f"runs/main/{d}/results.jsonl": sha(ROOT / "runs/main" / d / "results.jsonl") for d in RUN_DIRS.values()},
+        "comprehension_d10": {"records": "experiment = comprehension, condition = control, 24 Nov 2026 22:30-23:00 (UTC+8)",
+                              "ci": "Wilson, 95%",
+                              "inputs_sha256": {f"runs/pilot/{f}": sha(ROOT / "runs/pilot" / f) for f in COMP_FILES.values()}},
         "human_data": {"fg_subjects_test.csv": sha(ROOT / "data/splits/fg_subjects_test.csv"),
                        "rrr_rand2012_pooled.csv": sha(ROOT / "data/splits/rrr_rand2012_pooled.csv")},
         "tables": sorted(p.name for p in TAB.glob("*.csv") if not p.name.startswith("exploratory_")),

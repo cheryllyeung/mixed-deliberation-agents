@@ -275,6 +275,8 @@ F6 fails if there is no difference between the framings (p >= .05). D1 (a) rows 
 | Qwen3-14B | budget_severe | control | unconditional | 100 | 100 | 9.400 | [8.600, 10.000] | 0.000 | 9.412 | 9.394 | 9.394 | yes | yes | yes | pass |
 | Qwen3-14B | budget_severe | control | slope | 100 | 100 | 0.868 | [0.858, 0.878] | 0.000 | 0.875 | 0.868 | 0.860 | yes | yes | yes | pass |
 
+Comprehension of the two severe configurations (Haiku budget 0, Qwen reasoning off): both pass the gate in working mode (0.98 and 0.95) and score 0.63 and 0.51 in direct mode, the output mode used in the experiments; see 'Comprehension accuracy per configuration' below in this section.
+
 ### Confirmatory: H1c, textual urgency. Decided by: Holm-adjusted p < .05 (six paraphrases per model and outcome)
 
 | Model | Cell | Control | Outcome | n | n control | Diff | 95% CI | p | Block 0 | Block 1 | Block 2 | Holm p | Shows effect (Holm) | CI excludes 0 | Robust (D4: sign and CI) | Holm verdict same in (a) | F2 |
@@ -505,6 +507,27 @@ F4 is a comparison and has no pass or fail. The original Rand et al. (2012) effe
 | Qwen3-14B | textual urgency | urgency_low_1 - neutral | 2202 / 2059 | 143 | -54 | 351 | no difference (CI includes 0) | if the check fails the paraphrase is still analysed, labelled 'manipulation not verified' |
 | Qwen3-14B | textual urgency | urgency_low_2 - neutral | 2386 / 2059 | 327 | 94 | 576 | more tokens | if the check fails the paraphrase is still analysed, labelled 'manipulation not verified' |
 | Qwen3-14B | textual urgency | urgency_low_3 - neutral | 2126 / 2059 | 67 | -110 | 247 | no difference (CI includes 0) | if the check fails the paraphrase is still analysed, labelled 'manipulation not verified' |
+
+### Comprehension accuracy per configuration (prereg 4.3 and 5; added by deviations D10)
+
+Secondary. Data: the pre-freeze gate run of 24 Nov 2026, 22:33 to 22:46 (UTC+8), on the frozen prompts, in `runs/pilot/comprehension_*.jsonl`. No new data were collected. 10 questions x 10 passes = 100 answers per configuration and mode. **Working mode defines the gate** (prereg 5: accuracy at least 0.90 in working mode). **Direct mode is the output mode the experiments use** (direct-format JSON) and is the descriptor of prereg 4.3; it has no threshold. An answer with no parseable value counts as wrong. CIs are 95% Wilson intervals; the 100 answers of a cell are repeated passes of the same 10 questions, so the CI is a description only.
+
+| Model | Configuration | Level | Provider | Mode | Role of the mode | n | Correct | Unparseable | Accuracy | 95% Wilson CI | Gate (working mode, >= 0.90) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Haiku 4.5 | Haiku 8000 | baseline | Amazon Bedrock | working | defines the gate (prereg 5) | 100 | 100 | 0 | 1.00 | [0.96, 1.00] | pass |
+| Haiku 4.5 | Haiku 8000 | baseline | Amazon Bedrock | direct | output mode of the experiments; descriptor (prereg 4.3) | 100 | 100 | 0 | 1.00 | [0.96, 1.00] |  |
+| Haiku 4.5 | Haiku 1024 | moderate | Amazon Bedrock | working | defines the gate (prereg 5) | 100 | 100 | 0 | 1.00 | [0.96, 1.00] | pass |
+| Haiku 4.5 | Haiku 1024 | moderate | Amazon Bedrock | direct | output mode of the experiments; descriptor (prereg 4.3) | 100 | 100 | 0 | 1.00 | [0.96, 1.00] |  |
+| Haiku 4.5 | Haiku 0 | severe | Amazon Bedrock | working | defines the gate (prereg 5) | 100 | 98 | 0 | 0.98 | [0.93, 0.99] | pass |
+| Haiku 4.5 | Haiku 0 | severe | Amazon Bedrock | direct | output mode of the experiments; descriptor (prereg 4.3) | 100 | 63 | 0 | 0.63 | [0.53, 0.72] |  |
+| gpt-oss-20b | gpt-oss high | baseline | Darkbloom | working | defines the gate (prereg 5) | 100 | 97 | 3 | 0.97 | [0.92, 0.99] | pass |
+| gpt-oss-20b | gpt-oss high | baseline | Darkbloom | direct | output mode of the experiments; descriptor (prereg 4.3) | 100 | 93 | 3 | 0.93 | [0.86, 0.97] |  |
+| gpt-oss-20b | gpt-oss medium | moderate | Darkbloom | working | defines the gate (prereg 5) | 100 | 96 | 3 | 0.96 | [0.90, 0.98] | pass |
+| gpt-oss-20b | gpt-oss medium | moderate | Darkbloom | direct | output mode of the experiments; descriptor (prereg 4.3) | 100 | 95 | 2 | 0.95 | [0.89, 0.98] |  |
+| Qwen3-14B | Qwen reasoning on | baseline | DeepInfra | working | defines the gate (prereg 5) | 100 | 93 | 0 | 0.93 | [0.86, 0.97] | pass |
+| Qwen3-14B | Qwen reasoning on | baseline | DeepInfra | direct | output mode of the experiments; descriptor (prereg 4.3) | 100 | 100 | 0 | 1.00 | [0.96, 1.00] |  |
+| Qwen3-14B | Qwen reasoning off | severe | DeepInfra | working | defines the gate (prereg 5) | 100 | 95 | 0 | 0.95 | [0.89, 0.98] | pass |
+| Qwen3-14B | Qwen reasoning off | severe | DeepInfra | direct | output mode of the experiments; descriptor (prereg 4.3) | 100 | 51 | 0 | 0.51 | [0.41, 0.61] |  |
 
 ### Sensitivity analyses of D3 and D4, all contrasts
 
