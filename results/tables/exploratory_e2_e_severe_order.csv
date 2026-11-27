@@ -1,0 +1,5 @@
+first_to_zero,groups,share
+seat 0 first,0,0.0
+a groupmate first,35,0.7
+same round,0,0.0
+no seat reaches 0 in rounds 1-9,15,0.3

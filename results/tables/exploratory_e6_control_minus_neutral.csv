@@ -1,0 +1,7 @@
+model,outcome,n_control,n_neutral,control_mean,neutral_mean,diff_control_minus_neutral,ci_lo,ci_hi,ci_excludes_0,p,block0,block1,block2
+Haiku 4.5,unconditional,100,100,6.9,8.03,-1.13,-2.29,0.01025,False,0.058629,-1.205882,-0.151515,-2.030303
+Haiku 4.5,slope,100,100,0.74,0.83,-0.09,-0.2,0.02,False,0.122943,-0.029412,-0.030303,-0.212121
+gpt-oss-20b,unconditional,100,100,4.47,1.5,2.97,1.7,4.27,True,1.9e-05,3.441176,4.545455,0.909091
+gpt-oss-20b,slope,100,100,0.146247,0.12,0.026247,-0.090772,0.138324,False,0.665535,-0.019672,0.165525,-0.065722
+Qwen3-14B,unconditional,100,100,0.6,0.0,0.6,0.0,1.4,False,0.08326,0.588235,0.606061,0.606061
+Qwen3-14B,slope,100,100,0.0,0.0,0.0,0.0,0.0,False,1.0,0.0,0.0,0.0

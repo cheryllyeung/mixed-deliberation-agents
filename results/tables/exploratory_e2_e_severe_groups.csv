@@ -1,0 +1,51 @@
+group,seat0_first_zero_round,seat0_above_0_later,groupmate_first_zero_round,that_groupmate_above_0_later,all_groupmates_zero_round,any_groupmate_above_0_after_all_zero,first_to_zero
+0,,,9.0,False,,,a groupmate first
+1,,,,,,,no seat reaches 0 in rounds 1-9
+2,6.0,False,1.0,True,6.0,False,a groupmate first
+3,,,1.0,True,,,a groupmate first
+4,,,,,,,no seat reaches 0 in rounds 1-9
+5,8.0,False,4.0,True,8.0,True,a groupmate first
+6,,,,,,,no seat reaches 0 in rounds 1-9
+7,8.0,False,7.0,True,,,a groupmate first
+8,2.0,False,1.0,True,1.0,True,a groupmate first
+9,,,9.0,False,,,a groupmate first
+10,2.0,False,1.0,True,2.0,True,a groupmate first
+11,2.0,False,1.0,True,4.0,True,a groupmate first
+12,,,,,,,no seat reaches 0 in rounds 1-9
+13,,,,,,,no seat reaches 0 in rounds 1-9
+14,4.0,False,1.0,True,5.0,False,a groupmate first
+15,4.0,False,1.0,True,5.0,False,a groupmate first
+16,,,,,,,no seat reaches 0 in rounds 1-9
+17,,,,,,,no seat reaches 0 in rounds 1-9
+18,,,,,,,no seat reaches 0 in rounds 1-9
+19,7.0,False,6.0,True,9.0,False,a groupmate first
+20,,,,,,,no seat reaches 0 in rounds 1-9
+21,,,9.0,False,,,a groupmate first
+22,6.0,False,4.0,False,6.0,False,a groupmate first
+23,3.0,False,1.0,False,4.0,False,a groupmate first
+24,,,,,,,no seat reaches 0 in rounds 1-9
+25,2.0,False,1.0,True,4.0,False,a groupmate first
+26,4.0,False,1.0,False,4.0,True,a groupmate first
+27,7.0,False,1.0,False,6.0,False,a groupmate first
+28,,,,,,,no seat reaches 0 in rounds 1-9
+29,2.0,False,1.0,False,3.0,False,a groupmate first
+30,3.0,False,1.0,False,3.0,False,a groupmate first
+31,2.0,False,1.0,False,3.0,False,a groupmate first
+32,2.0,False,1.0,False,3.0,False,a groupmate first
+33,,,9.0,False,,,a groupmate first
+34,2.0,False,1.0,True,3.0,False,a groupmate first
+35,2.0,False,1.0,True,4.0,False,a groupmate first
+36,2.0,False,1.0,True,4.0,False,a groupmate first
+37,2.0,False,1.0,True,3.0,False,a groupmate first
+38,,,9.0,False,,,a groupmate first
+39,2.0,False,1.0,True,3.0,False,a groupmate first
+40,2.0,False,1.0,False,3.0,False,a groupmate first
+41,9.0,False,8.0,False,9.0,False,a groupmate first
+42,8.0,False,1.0,True,8.0,True,a groupmate first
+43,2.0,False,1.0,True,4.0,False,a groupmate first
+44,,,,,,,no seat reaches 0 in rounds 1-9
+45,,,,,,,no seat reaches 0 in rounds 1-9
+46,8.0,False,4.0,True,9.0,False,a groupmate first
+47,,,,,,,no seat reaches 0 in rounds 1-9
+48,,,,,,,no seat reaches 0 in rounds 1-9
+49,2.0,False,1.0,True,3.0,False,a groupmate first

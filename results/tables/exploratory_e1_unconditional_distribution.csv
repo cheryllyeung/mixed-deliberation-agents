@@ -1,0 +1,8 @@
+model,cell,n,mean,share_at_0,share_at_10,share_at_20,distinct_values,values
+Haiku 4.5,budget_moderate,100,7.62,0.21,0.73,0.0,4,0:21 5:5 7:1 10:73
+Haiku 4.5,budget_severe,100,10.0,0.0,1.0,0.0,1,10:100
+Haiku 4.5,control,100,6.9,0.28,0.6,0.0,7,0:28 5:5 7:3 8:2 10:60 13:1 15:1
+gpt-oss-20b,budget_moderate,99,5.858586,0.444444,0.434343,0.050505,6,0:44 5:4 6:1 10:43 12:2 20:5
+gpt-oss-20b,control,100,4.47,0.58,0.34,0.04,5,0:58 5:3 10:34 12:1 20:4
+Qwen3-14B,budget_severe,100,10.0,0.0,1.0,0.0,1,10:100
+Qwen3-14B,control,100,0.6,0.97,0.0,0.03,2,0:97 20:3

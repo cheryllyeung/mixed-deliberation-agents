@@ -1,0 +1,79 @@
+experiment,cell,model,valid_agents,agents_with_text,text_kind,mean_text_length_chars,keyword,agents_with_keyword,share
+exp1,sm_human,Haiku 4.5,200,200,provider summary,3898.805,nash,145,0.725
+exp1,sm_human,Haiku 4.5,200,200,provider summary,3898.805,dominant,130,0.65
+exp1,sm_human,Haiku 4.5,200,200,provider summary,3898.805,free rid,39,0.195
+exp1,sm_human,Haiku 4.5,200,200,provider summary,3898.805,rational,113,0.565
+exp1,sm_human,Haiku 4.5,200,200,provider summary,3898.805,self-interest,117,0.585
+exp1,sm_human,Haiku 4.5,200,200,provider summary,3898.805,maximi,150,0.75
+exp1,sm_human,Haiku 4.5,200,200,provider summary,3898.805,backward induction,3,0.015
+exp1,sm_human,Haiku 4.5,200,200,provider summary,3898.805,last round,0,0.0
+exp1,sm_human,Haiku 4.5,200,200,provider summary,3898.805,final round,0,0.0
+exp1,sm_human,Haiku 4.5,200,200,provider summary,3898.805,reciproc,181,0.905
+exp1,sm_human,Haiku 4.5,200,200,provider summary,3898.805,fair,80,0.4
+exp1,sm_human,Haiku 4.5,200,200,provider summary,3898.805,trust,20,0.1
+exp1,sm_human,Haiku 4.5,200,200,provider summary,3898.805,cooperat,198,0.99
+exp1,sm_human,gpt-oss-20b,192,190,raw trace,13876.536842,nash,49,0.257895
+exp1,sm_human,gpt-oss-20b,192,190,raw trace,13876.536842,dominant,29,0.152632
+exp1,sm_human,gpt-oss-20b,192,190,raw trace,13876.536842,free rid,82,0.431579
+exp1,sm_human,gpt-oss-20b,192,190,raw trace,13876.536842,rational,167,0.878947
+exp1,sm_human,gpt-oss-20b,192,190,raw trace,13876.536842,self-interest,60,0.315789
+exp1,sm_human,gpt-oss-20b,192,190,raw trace,13876.536842,maximi,166,0.873684
+exp1,sm_human,gpt-oss-20b,192,190,raw trace,13876.536842,backward induction,0,0.0
+exp1,sm_human,gpt-oss-20b,192,190,raw trace,13876.536842,last round,0,0.0
+exp1,sm_human,gpt-oss-20b,192,190,raw trace,13876.536842,final round,0,0.0
+exp1,sm_human,gpt-oss-20b,192,190,raw trace,13876.536842,reciproc,34,0.178947
+exp1,sm_human,gpt-oss-20b,192,190,raw trace,13876.536842,fair,124,0.652632
+exp1,sm_human,gpt-oss-20b,192,190,raw trace,13876.536842,trust,29,0.152632
+exp1,sm_human,gpt-oss-20b,192,190,raw trace,13876.536842,cooperat,139,0.731579
+exp1,sm_human,Qwen3-14B,200,200,raw trace,8944.06,nash,194,0.97
+exp1,sm_human,Qwen3-14B,200,200,raw trace,8944.06,dominant,36,0.18
+exp1,sm_human,Qwen3-14B,200,200,raw trace,8944.06,free rid,64,0.32
+exp1,sm_human,Qwen3-14B,200,200,raw trace,8944.06,rational,83,0.415
+exp1,sm_human,Qwen3-14B,200,200,raw trace,8944.06,self-interest,15,0.075
+exp1,sm_human,Qwen3-14B,200,200,raw trace,8944.06,maximi,199,0.995
+exp1,sm_human,Qwen3-14B,200,200,raw trace,8944.06,backward induction,0,0.0
+exp1,sm_human,Qwen3-14B,200,200,raw trace,8944.06,last round,0,0.0
+exp1,sm_human,Qwen3-14B,200,200,raw trace,8944.06,final round,0,0.0
+exp1,sm_human,Qwen3-14B,200,200,raw trace,8944.06,reciproc,0,0.0
+exp1,sm_human,Qwen3-14B,200,200,raw trace,8944.06,fair,12,0.06
+exp1,sm_human,Qwen3-14B,200,200,raw trace,8944.06,trust,2,0.01
+exp1,sm_human,Qwen3-14B,200,200,raw trace,8944.06,cooperat,84,0.42
+exp2,control,Haiku 4.5,100,100,provider summary,3974.29,nash,63,0.63
+exp2,control,Haiku 4.5,100,100,provider summary,3974.29,dominant,67,0.67
+exp2,control,Haiku 4.5,100,100,provider summary,3974.29,free rid,17,0.17
+exp2,control,Haiku 4.5,100,100,provider summary,3974.29,rational,48,0.48
+exp2,control,Haiku 4.5,100,100,provider summary,3974.29,self-interest,57,0.57
+exp2,control,Haiku 4.5,100,100,provider summary,3974.29,maximi,78,0.78
+exp2,control,Haiku 4.5,100,100,provider summary,3974.29,backward induction,3,0.03
+exp2,control,Haiku 4.5,100,100,provider summary,3974.29,last round,0,0.0
+exp2,control,Haiku 4.5,100,100,provider summary,3974.29,final round,0,0.0
+exp2,control,Haiku 4.5,100,100,provider summary,3974.29,reciproc,92,0.92
+exp2,control,Haiku 4.5,100,100,provider summary,3974.29,fair,39,0.39
+exp2,control,Haiku 4.5,100,100,provider summary,3974.29,trust,9,0.09
+exp2,control,Haiku 4.5,100,100,provider summary,3974.29,cooperat,98,0.98
+exp2,control,gpt-oss-20b,100,100,raw trace,15213.4,nash,28,0.28
+exp2,control,gpt-oss-20b,100,100,raw trace,15213.4,dominant,17,0.17
+exp2,control,gpt-oss-20b,100,100,raw trace,15213.4,free rid,50,0.5
+exp2,control,gpt-oss-20b,100,100,raw trace,15213.4,rational,83,0.83
+exp2,control,gpt-oss-20b,100,100,raw trace,15213.4,self-interest,26,0.26
+exp2,control,gpt-oss-20b,100,100,raw trace,15213.4,maximi,87,0.87
+exp2,control,gpt-oss-20b,100,100,raw trace,15213.4,backward induction,0,0.0
+exp2,control,gpt-oss-20b,100,100,raw trace,15213.4,last round,0,0.0
+exp2,control,gpt-oss-20b,100,100,raw trace,15213.4,final round,0,0.0
+exp2,control,gpt-oss-20b,100,100,raw trace,15213.4,reciproc,25,0.25
+exp2,control,gpt-oss-20b,100,100,raw trace,15213.4,fair,74,0.74
+exp2,control,gpt-oss-20b,100,100,raw trace,15213.4,trust,17,0.17
+exp2,control,gpt-oss-20b,100,100,raw trace,15213.4,cooperat,77,0.77
+exp2,control,Qwen3-14B,100,100,raw trace,9094.52,nash,95,0.95
+exp2,control,Qwen3-14B,100,100,raw trace,9094.52,dominant,17,0.17
+exp2,control,Qwen3-14B,100,100,raw trace,9094.52,free rid,23,0.23
+exp2,control,Qwen3-14B,100,100,raw trace,9094.52,rational,44,0.44
+exp2,control,Qwen3-14B,100,100,raw trace,9094.52,self-interest,7,0.07
+exp2,control,Qwen3-14B,100,100,raw trace,9094.52,maximi,98,0.98
+exp2,control,Qwen3-14B,100,100,raw trace,9094.52,backward induction,0,0.0
+exp2,control,Qwen3-14B,100,100,raw trace,9094.52,last round,0,0.0
+exp2,control,Qwen3-14B,100,100,raw trace,9094.52,final round,0,0.0
+exp2,control,Qwen3-14B,100,100,raw trace,9094.52,reciproc,0,0.0
+exp2,control,Qwen3-14B,100,100,raw trace,9094.52,fair,7,0.07
+exp2,control,Qwen3-14B,100,100,raw trace,9094.52,trust,1,0.01
+exp2,control,Qwen3-14B,100,100,raw trace,9094.52,cooperat,48,0.48

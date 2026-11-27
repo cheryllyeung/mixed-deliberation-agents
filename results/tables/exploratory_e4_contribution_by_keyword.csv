@@ -1,0 +1,7 @@
+experiment,cell,model,valid_agents,agents_with_text,text_kind,mean_text_length_chars,n_with_any_of_first_seven,n_without,unconditional_with,ci_lo_with,ci_hi_with,unconditional_without,ci_lo_without,ci_hi_without
+exp1,sm_human,Haiku 4.5,200,200,provider summary,3898.805,199,1,8.005025,7.487437,8.512563,10.0,10.0,10.0
+exp1,sm_human,gpt-oss-20b,192,190,raw trace,13876.536842,179,11,3.312849,2.597765,4.067039,10.0,10.0,10.0
+exp1,sm_human,Qwen3-14B,200,200,raw trace,8944.06,200,0,0.0,0.0,0.0,,,
+exp2,control,Haiku 4.5,100,100,provider summary,3974.29,99,1,6.868687,6.010101,7.757576,10.0,10.0,10.0
+exp2,control,gpt-oss-20b,100,100,raw trace,15213.4,92,8,3.98913,2.880435,5.163043,10.0,10.0,10.0
+exp2,control,Qwen3-14B,100,100,raw trace,9094.52,100,0,0.6,0.0,1.4,,,
