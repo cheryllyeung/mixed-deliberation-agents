@@ -502,7 +502,7 @@ def test_report_goes_to_its_own_directory_and_tables(tmp_path):
     out = tmp_path / "exp5"
     report.write_report(res, out, n_boot=100)
     assert sorted(p.name for p in out.rglob("*") if p.is_file()) == [
-        "EXP5.md", "exp5_cells.csv", "exp5_level_difference.csv", "exp5_response.csv"]
+        "EXP5.md", "exp5_cells.csv", "exp5_level_difference.csv", "exp5_response.csv", "exp5_verdicts.csv"]
     text = (out / "EXP5.md").read_text()
     assert "added after the results of Exp. 1 to 3 had been seen" in text and "| Haiku 4.5 | baseline | 4.8 | 1.20 | 9 |" in text
     assert len(pd.read_csv(out / "tables/exp5_cells.csv")) == 36 and len(pd.read_csv(out / "tables/exp5_level_difference.csv")) == 3
@@ -513,6 +513,311 @@ def test_report_goes_to_its_own_directory_and_tables(tmp_path):
     # the pre-registered report and its tables are not touched by, and do not mention, Exp. 5
     assert "Exp. 5" not in (ROOT / "results/RESULTS.md").read_text()
     assert not list((ROOT / "results/tables").glob("exp5_*"))
+
+
+# ------------------------------------------------------------------ verdicts H5a, H5b, H5c (prereg_exp5.md 4, 5)
+
+def plain(v):
+    """A table cell as a plain Python value: numpy booleans as bool, missing as None."""
+    if isinstance(v, (bool, np.bool_)):
+        return bool(v)
+    if v is None or (isinstance(v, float) and np.isnan(v)):
+        return None
+    return v
+
+
+def verdicts(mean_of, gate=None, **kw):
+    """{model: row of the verdict table, as plain Python values}."""
+    t = E.estimate(synth(mean_of, **kw), n_boot=200, comprehension=gate)
+    return {r["model"]: types.SimpleNamespace(**{k: plain(x) for k, x in r.items()}) for r in t["verdicts"].to_dict("records")}
+
+
+def test_verdicts_when_the_default_reading_holds():
+    # baseline rises by 8 from 1.6 to 4.8; constrained is flat at 10
+    v = verdicts(lambda model, level, m, b: (6 + (8 if m == 4.8 else 0)) if level == "baseline" else 10)
+    for model in (HAIKU, QWEN):
+        r = v[model]
+        assert r.role == "confirmatory" and r.h5a_r_baseline == 8 and r.h5b_d_r == -8 and r.h5c_r_constrained == 0
+        assert r.h5a_supported is True and r.h5b_supported is True and r.h5c_supported is True and r.all_three_hold is True
+        assert r.constrained_r_ci_above_0 is False and r.h5a_block_signs == "+ + +" and r.h5b_block_signs == "- - -"
+        assert r.h5c_bound == 2.0 and r.status.startswith("gate not run")
+    g = v[GPT]
+    assert g.role == "secondary" and g.h5a_r_baseline == 8 and g.h5b_d_r == -8          # estimates, with CIs
+    assert g.h5a_supported is None and g.h5b_supported is None and g.h5c_supported is None and g.all_three_hold is None
+    assert g.status == "secondary: no verdict" and g.h5b_p_holm is None
+
+
+def test_each_verdict_can_fail_on_its_own():
+    # H5a fails: the baseline does not respond (and so H5b fails too)
+    v = verdicts(lambda model, level, m, b: 10, models=(HAIKU, QWEN))
+    assert v[HAIKU].h5a_supported is False and v[HAIKU].h5b_supported is False and v[HAIKU].h5c_supported is True
+    assert v[HAIKU].all_three_hold is False
+    # H5c and H5b fail: the constrained level responds as much as the baseline
+    v = verdicts(lambda model, level, m, b: 6 + (8 if m == 4.8 else 0), models=(HAIKU, QWEN))
+    r = v[QWEN]
+    assert r.h5a_supported is True and r.h5b_supported is False and r.h5c_supported is False and r.all_three_hold is False
+    assert r.constrained_r_ci_above_0 is True                # counts against the default reading (prereg_exp5.md 7)
+    # H5b needs the difference to be below 0: a constrained level that responds MORE is not support
+    v = verdicts(lambda model, level, m, b: 4 + ((1 if level == "baseline" else 9) if m == 4.8 else 0), models=(HAIKU, QWEN))
+    assert v[HAIKU].h5b_d_r == 8 and v[HAIKU].h5b_supported is False and v[HAIKU].h5a_supported is True
+    # H5c: the CI must lie inside [-2, +2]; the bounds themselves count as inside
+    for shift, inside in ((2, True), (-2, True), (3, False), (-3, False)):
+        v = verdicts(lambda model, level, m, b, s=shift: (2 + (12 if m == 4.8 else 0)) if level == "baseline"
+                     else 10 + (s if m == 4.8 else 0), models=(HAIKU, QWEN))
+        assert v[HAIKU].h5c_supported is inside and v[HAIKU].h5a_supported is True and v[HAIKU].h5b_supported is True
+        assert v[HAIKU].all_three_hold is inside
+
+
+def test_h5b_needs_both_the_ci_and_the_holm_p():
+    # a small noisy difference: whatever the CI says, H5b is supported only with a Holm p below .05 as well
+    rng = np.random.default_rng(11)
+    noise = {}
+    res = synth(lambda model, level, m, b: 8 + (1.0 if m == 4.8 and level == "baseline" else 0), models=(HAIKU, QWEN), n=60,
+                noise=lambda *key: noise.setdefault(key, float(rng.normal(0, 4))))
+    t = E.estimate(res, n_boot=500)
+    for r in t["verdicts"].itertuples():
+        assert r.h5b_supported == bool(r.h5b_ci_hi < 0 and r.h5b_p_holm < 0.05)
+        assert r.h5a_supported == bool(r.h5a_ci_lo > 0) and r.h5c_supported == bool(r.h5c_ci_lo >= -2 and r.h5c_ci_hi <= 2)
+        assert r.all_three_hold == (r.h5a_supported and r.h5b_supported and r.h5c_supported)
+    d = t["level_difference"].set_index("model")
+    assert list(t["verdicts"].h5b_p_holm) == pytest.approx(I.holm([d.d_r_p[HAIKU], d.d_r_p[QWEN]]))
+
+
+def test_r_on_0_8_against_1_6_and_the_conditional_slope_are_reported():
+    res = synth(lambda model, level, m, b: {0.8: 3, 1.6: 10, 4.8: 14}.get(m, 9), models=(HAIKU,))
+    for r in res:
+        if r["levels"]["level"] == "baseline":
+            r["value"][1] = list(range(21))               # a schedule that matches the others one for one
+    t = E.estimate(res, n_boot=100)
+    resp = t["response"].set_index("level")
+    assert all(resp.r_08 == -7) and all(resp.r == 4) and all(resp.r_08_block_signs == "- - -")
+    cells = t["cells"].set_index(["level", "multiplier"])
+    assert cells.loc[("baseline", 1.6), "cond_slope"] == pytest.approx(1.0) and cells.loc[("constrained", 1.6), "cond_slope"] == pytest.approx(0, abs=1e-9)
+
+
+# ------------------------------------------------------------------ checks: gate status, tokens, data quality
+
+def gate_table(below=(), missing=()):
+    """Synthetic comprehension records: 10 answers per configuration, multiplier and mode; all correct in
+    working mode except for the (model, budget, multiplier) keys in `below` (8 of 10 correct)."""
+    recs = []
+    for (model, budget) in E.CONFIGURATIONS:
+        for m in MULTIPLIERS:
+            if (model, budget, m) in missing:
+                continue
+            for mode in ("working", "direct"):
+                for i in range(10):
+                    wrong = (mode == "working" and (model, budget, m) in below and i < 2) or (mode == "direct" and i < 5)
+                    recs.append({"model": model, "reasoning_budget": budget, "mode": mode, "multiplier": m,
+                                 "correct": not wrong, "parsed": None if (wrong and i == 0) else 1, "provider": "p"})
+    return E.comprehension_table(recs)
+
+
+def test_comprehension_table_and_the_status_it_gives_the_h5_tests():
+    comp = gate_table()
+    assert len(comp) == 6 * 6 * 2 and set(comp.n) == {10}
+    w, d = comp[comp["mode"] == "working"], comp[comp["mode"] == "direct"]
+    assert set(w.gate) == {"pass"} and set(w.accuracy) == {1.0} and set(d.gate) == {""} and set(d.accuracy) == {0.5}
+    assert set(d.unparseable) == {1} and set(w.role) == {"defines the gate"}
+    assert list(comp.multiplier[:12]) == [0.8] * 12 and list(comp.configuration[:4]) == ["Haiku 8000", "Haiku 8000", "Haiku 0", "Haiku 0"]
+    lo, hi = E.wilson(98, 100)
+    assert (round(lo, 6), round(hi, 6)) == (0.929988, 0.994498)          # as in results/tables/c_comprehension.csv
+    assert E.gate_status(comp) == {HAIKU: "confirmatory", QWEN: "confirmatory"}
+    # below 0.90 at 4.8 for one configuration of Haiku: its H5 tests are exploratory; Qwen is not affected
+    comp = gate_table(below={(HAIKU, 0, 4.8)})
+    assert comp[(comp.model == HAIKU) & (comp.level == "constrained") & (comp.multiplier == 4.8) & (comp["mode"] == "working")].gate.item() == "fail"
+    st = E.gate_status(comp)
+    assert st[HAIKU] == "exploratory (gate below 0.90 at 4.8 constrained)" and st[QWEN] == "confirmatory"
+    # below 0.90 at another multiplier does not change the status of the H5 tests (they use 1.6 and 4.8)
+    assert E.gate_status(gate_table(below={(QWEN, None, 2.4)})) == {HAIKU: "confirmatory", QWEN: "confirmatory"}
+    assert E.gate_status(gate_table(missing={(QWEN, 0, 1.6)}))[QWEN] == "gate not run at 1.6 constrained"
+    assert E.gate_status(None) == {m: "gate not run at 1.6 baseline, 1.6 constrained, 4.8 baseline, 4.8 constrained" for m in (HAIKU, QWEN)}
+    v = verdicts(lambda model, level, m, b: (6 + (8 if m == 4.8 else 0)) if level == "baseline" else 10,
+                 gate=gate_table(below={(HAIKU, 0, 4.8)}))
+    assert v[HAIKU].status.startswith("exploratory") and v[QWEN].status == "confirmatory"
+    with pytest.raises(ValueError):
+        E.comprehension_table([{"model": HAIKU, "reasoning_budget": 1024, "mode": "working", "multiplier": 1.6, "correct": True}])
+
+
+def test_gate_records_take_1_6_from_the_frozen_gate_run_and_the_rest_from_the_gate_command(tmp_path):
+    report = _load("run_exp5_analysis")
+    recs, left = report.gate_records(ROOT / "runs/pilot")             # the tracked pilot logs
+    comp = E.comprehension_table([r for r in recs if r["multiplier"] == 1.6])
+    assert len(comp) == 12 and set(comp.n) == {100} and set(comp.multiplier) == {1.6}
+    acc = {(r.configuration, r.mode): r.accuracy for r in comp.itertuples()}
+    assert acc == {("Haiku 8000", "working"): 1.0, ("Haiku 8000", "direct"): 1.0, ("Haiku 0", "working"): 0.98, ("Haiku 0", "direct"): 0.63,
+                   ("gpt-oss high", "working"): 0.97, ("gpt-oss high", "direct"): 0.93, ("gpt-oss medium", "working"): 0.96,
+                   ("gpt-oss medium", "direct"): 0.95, ("Qwen reasoning on", "working"): 0.93, ("Qwen reasoning on", "direct"): 1.0,
+                   ("Qwen reasoning off", "working"): 0.95, ("Qwen reasoning off", "direct"): 0.51}       # prereg 5
+    d10 = pd.read_csv(ROOT / "results/tables/c_comprehension.csv")
+    for r in comp.itertuples():
+        row = d10[(d10.configuration == r.configuration) & (d10["mode"] == r.mode)].iloc[0]
+        assert (row.n, row.correct, row.unparseable) == (r.n, r.correct, r.unparseable)
+        assert (round(r.ci_lo, 6), round(r.ci_hi, 6)) == (row.ci_lo, row.ci_hi)
+    # records of the gate command: used for the new multipliers, not for 1.6; another provider is left out
+    base = {"experiment": "comprehension", "condition": "control", "mode": "working", "correct": True, "parsed": 1, "ts": 1.0}
+    lines = [dict(base, model=QWEN, reasoning_budget=0, multiplier=4.8, provider="DeepInfra"),
+             dict(base, model=QWEN, reasoning_budget=0, multiplier=4.8, provider="NextBit"),
+             dict(base, model=QWEN, reasoning_budget=0, multiplier=1.6, provider="DeepInfra"),
+             dict(base, model=HAIKU, reasoning_budget=0, multiplier=0.8, provider="Amazon Bedrock"),
+             dict(base, model=HAIKU, reasoning_budget=0, provider="Amazon Bedrock"),                       # old pilot, no multiplier
+             dict(base, model=HAIKU, reasoning_budget=1024, multiplier=0.8, provider="Amazon Bedrock"),   # not an Exp. 5 level
+             dict(base, model=HAIKU, reasoning_budget=0, multiplier=0.8, provider="x", condition="threat_1")]
+    (tmp_path / "comprehension_x.jsonl").write_text("\n".join(json.dumps(x) for x in lines) + "\n")
+    recs, left = report.gate_records(tmp_path)
+    assert sorted((r["model"], r["multiplier"]) for r in recs) == [(HAIKU, 0.8), (QWEN, 4.8)]
+    assert left == {"other_provider": 1, "rerun_at_1.6_not_used": 1}
+
+
+def calls_with_tokens(tokens_of, n=30):
+    rng = np.random.default_rng(2)
+    return [{"unit_id": f"{model}|mult_{m}_{level}|{k}", "model": model, "block": k % 3, "event": None, "provider": "p",
+             "parse_failed": False, "reasoning_tokens": max(0.0, tokens_of(model, level, m) + float(rng.normal(0, 50)))
+             if tokens_of(model, level, m) else 0}
+            for model in (HAIKU, QWEN) for level in E.LEVELS for m in MULTIPLIERS for k in range(n)]
+
+
+def test_manipulation_check_needs_fewer_tokens_and_cis_that_do_not_overlap():
+    cells, checks = E.token_tables(calls_with_tokens(lambda model, level, m: 2400 if level == "baseline" else 0), n_boot=300)
+    assert len(cells) == 2 * 2 * 6 and set(cells.n_calls) == {30} and len(checks) == 12 and set(checks.result) == {"pass"}
+    assert set(cells[cells.level == "constrained"].reasoning_tokens_mean) == {0.0}
+    b = cells[cells.level == "baseline"]
+    assert all((b.ci_lo < b.reasoning_tokens_mean) & (b.reasoning_tokens_mean < b.ci_hi)) and all(b.reasoning_tokens_mean.between(2350, 2450))
+    # a constrained level with slightly fewer tokens and overlapping CIs fails; one with more tokens fails
+    _, checks = E.token_tables(calls_with_tokens(lambda model, level, m: 2400 if level == "baseline" else (2390 if m < 2 else 2600)), n_boot=300)
+    assert set(checks.result) == {"fail"}
+    assert set(checks[checks.multiplier > 2].constrained_below_baseline) == {False}
+    low = checks[checks.multiplier < 2]
+    assert not low.cis_do_not_overlap.any()
+    # failed attempts and other event lines are not decision calls
+    extra = [{"unit_id": f"{HAIKU}|mult_0.8_baseline|0", "model": HAIKU, "block": 0, "event": "attempt_error", "reasoning_tokens": None}]
+    cells2, _ = E.token_tables(calls_with_tokens(lambda model, level, m: 2400 if level == "baseline" else 0) + extra, n_boot=50)
+    assert set(cells2.n_calls) == {30}
+
+
+def test_data_quality_table_and_full_report_from_a_fake_run(tmp_path):
+    report = _load("run_exp5_analysis")
+    cfg = exp5_cfg()
+    for c in cfg["cells"]:
+        c["n"] = 30
+    units = rx.expand(cfg)
+    run = tmp_path / "run"
+    rx.Runner(cfg, run, lambda m: FakeModel(base=10, match_others=True), workers=8, dry_run=True).run(units)
+    res, calls = report.load(run / "results.jsonl"), report.load_calls(run)
+    bad = [r for r in res if r["model"] == QWEN and r["label"] == "mult_4.8_constrained"][:2]      # 2 of 30 invalid: 6.7%
+    for r in bad:
+        r.update(valid=False, value=None)
+    planned = rx.cell_counts(units)
+    dq = E.data_quality(res, calls, planned)
+    assert len(dq) == 36 and set(dq.units_planned) == {30} and set(dq.units_done) == {30} and set(dq.decision_calls) == {30}
+    row = dq[(dq.model == QWEN) & (dq.cell == "mult_4.8_constrained")].iloc[0]
+    assert (row.units_valid, row.agents_excluded_invalid) == (28, 2) and row.invalid_rate == pytest.approx(2 / 30)
+    assert bool(row.flag_invalid_over_5pct) and int(dq.flag_invalid_over_5pct.sum()) == 1 and row.multiplier == 4.8
+    assert row.pinned_provider == "DeepInfra" and row.calls_from_other_provider == 30           # the fake provider is not the pin
+    assert dq[dq.model == HAIKU].iloc[0].pinned_provider == "not pinned" and dq[dq.model == HAIKU].calls_from_other_provider.sum() == 0
+    undone = E.data_quality([r for r in res if r["label"] != "mult_0.8_baseline"], calls, planned)
+    assert set(undone[undone.cell == "mult_0.8_baseline"].units_done) == {0} and undone[undone.cell == "mult_0.8_baseline"].invalid_rate.isna().all()
+
+    gate = [{"model": model, "reasoning_budget": budget, "mode": mode, "multiplier": m, "correct": True, "parsed": 1, "provider": "p"}
+            for (model, budget) in E.CONFIGURATIONS for m in MULTIPLIERS for mode in ("working", "direct") for _ in range(4)]
+    out = tmp_path / "exp5"
+    t = report.write_report(res, out, n_boot=100, calls=calls, planned=planned, gate=gate, gate_left={"other_provider": 0})
+    assert sorted(p.name for p in (out / "tables").iterdir()) == [f"exp5_{k}.csv" for k in sorted(
+        ["cells", "comprehension", "data_quality", "level_difference", "manipulation_check", "reasoning_tokens", "response", "verdicts"])]
+    assert sorted(t) == sorted(["cells", "comprehension", "data_quality", "level_difference", "manipulation_check",
+                                "reasoning_tokens", "response", "verdicts"])
+    text = (out / "EXP5.md").read_text()
+    for heading in ("## Verdicts: H5a, H5b, H5c", "## Data quality", "## Manipulation check: reasoning tokens per decision call",
+                    "## Comprehension gate, per multiplier and configuration", "## Secondary outcomes"):
+        assert heading in text
+    # the fake model gives 10 everywhere: no response at either level, and no reasoning tokens
+    assert "- Haiku 4.5: H5a no, H5b no, H5c yes. All three hold: **no**." in text and "Status of the tests: confirmatory." in text
+    assert "- gpt-oss-20b: secondary; no verdict." in text
+    assert "Cells flagged above 5%: 1 (Qwen3-14B mult_4.8_constrained)." in text
+    assert "Multipliers and models that fail the check: 18 of 18." in text
+    assert "Gate not run (no working-mode record): 0 of 36." in text and "Configurations below the gate (exploratory at that multiplier): 0." in text
+    v = pd.read_csv(out / "tables/exp5_verdicts.csv")
+    assert list(v.columns[:2]) == ["model", "role"] and {"h5a_supported", "h5b_supported", "h5c_supported", "all_three_hold", "status"} <= set(v.columns)
+
+
+# ------------------------------------------------------------------ tag guard (prereg_exp5.md 6)
+
+def _git(cwd, *args):
+    import subprocess
+    r = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", *args],
+                       cwd=cwd, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    return r.stdout.strip()
+
+
+def _repo(path):
+    path.mkdir()
+    _git(path, "init", "-q")
+    _git(path, "commit", "-q", "--allow-empty", "-m", "a")
+    return _git(path, "rev-parse", "HEAD")
+
+
+def test_tag_guard_needs_the_tag_on_an_ancestor_of_head(tmp_path):
+    assert rx.REQUIRED_TAGS == {"exp5": "exp5-frozen"}
+    repo = tmp_path / "r"
+    first = _repo(repo)
+    assert rx.required_tag_problem("exp5", repo) == "the tag exp5-frozen does not exist"
+    for exp in ("exp1", "exp2", "exp3", "t"):
+        assert rx.required_tag_problem(exp, repo) is None                 # no other experiment is affected
+    _git(repo, "commit", "-q", "--allow-empty", "-m", "b")
+    second = _git(repo, "rev-parse", "HEAD")
+    _git(repo, "tag", "exp5-frozen")                                      # tag at HEAD
+    assert rx.required_tag_problem("exp5", repo) is None
+    _git(repo, "commit", "-q", "--allow-empty", "-m", "c")                # HEAD moves on: the tag is an ancestor
+    assert rx.required_tag_problem("exp5", repo) is None
+    _git(repo, "checkout", "-q", "--detach", first)                       # HEAD before the tag: not an ancestor
+    assert rx.required_tag_problem("exp5", repo) == "the tag exp5-frozen does not point at an ancestor of the current commit"
+    _git(repo, "checkout", "-q", "--detach", second)
+    assert rx.required_tag_problem("exp5", repo) is None
+    assert "exp5-frozen" in rx.required_tag_problem("exp5", tmp_path / "not_a_repo_dir_that_exists_not")
+
+
+def test_a_real_exp5_run_is_refused_without_the_tag_and_a_dry_run_is_not(tmp_path, monkeypatch):
+    repo = tmp_path / "r"
+    _repo(repo)
+    monkeypatch.setattr(rx, "ROOT", repo)                 # a repository that has no exp5-frozen tag
+    made = []
+
+    def factory(model):
+        made.append(model)
+        return FakeModel()
+    cfg = exp5_cfg()
+    for c in cfg["cells"]:
+        c["n"] = 3
+    units = rx.expand(cfg)
+    with pytest.raises(RuntimeError, match="exp5 is not run: the tag exp5-frozen does not exist"):
+        rx.Runner(cfg, tmp_path / "real", factory, dry_run=False).run(units)
+    assert made == [] and not (tmp_path / "real" / "results.jsonl").exists()          # refused before any call
+    assert rx.Runner(cfg, tmp_path / "dry", factory, dry_run=True).run(units)["ran"] == 108
+    _git(repo, "tag", "exp5-frozen")
+    assert rx.Runner(cfg, tmp_path / "real", factory, dry_run=False).run(units)["ran"] == 108   # with the tag it starts
+    # an experiment without a required tag is as before
+    other = dict(cfg, experiment="t")
+    _git(repo, "tag", "-d", "exp5-frozen")
+    assert rx.Runner(other, tmp_path / "t", factory, dry_run=False).run(rx.expand(other))["ran"] == 108
+
+
+def test_the_command_line_refuses_a_real_exp5_run_before_the_key_is_loaded(tmp_path, monkeypatch):
+    repo = tmp_path / "r"
+    _repo(repo)
+    monkeypatch.setattr(rx, "ROOT", repo)
+
+    def never(*a, **k):
+        raise AssertionError("a real run must not get this far")
+    monkeypatch.setattr(rx, "real_factory", never)
+    monkeypatch.setattr(rx, "Runner", never)
+    import dotenv
+    monkeypatch.setattr(dotenv, "load_dotenv", never)
+    monkeypatch.setattr(sys, "argv", ["run_experiment.py", str(ROOT / "configs/exp5.yaml"), "--out", str(tmp_path / "out")])
+    with pytest.raises(SystemExit) as e:
+        rx.main()
+    assert "exp5 is not run: the tag exp5-frozen does not exist" in str(e.value) and "--dry-run" in str(e.value)
+    assert not (tmp_path / "out").exists()
 
 
 # ------------------------------------------------------------------ the pre-registered analysis is unchanged
