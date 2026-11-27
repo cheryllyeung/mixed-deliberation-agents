@@ -393,37 +393,82 @@ def _last_json_answer(text: str):
     return None
 
 
+def exp5_gate_problem():
+    """None if the Exp. 5 gate may run (prereg_exp5.md 6): the tag exp5-frozen exists, is an ancestor of the
+    current commit, and the frozen files are unchanged since the tag. The working tree need not be clean: the
+    gate writes its log to tracked files in runs/pilot."""
+    import run_experiment as rx
+    return rx.required_tag_problem("exp5", require_clean=False)
+
+
+GATE_PASSES, GATE_QUESTIONS = 10, 10      # the Exp. 5 gate: 10 passes of the 10 questions = 100 answers
+
+
 def cmd_comprehension(a):
     # --multiplier (deviations.md D11): the rules and the answer key of that multiplier. Without it the
     # command is the frozen gate: the rules at 1.6 and the answers of prompts/comprehension_questions.json.
     mult = multiplier_key(a.multiplier)
+    exp5_gate = mult != DEFAULT_MULTIPLIER
+    a.n = a.n if a.n is not None else (GATE_PASSES if exp5_gate else 20)
     qs = comprehension.questions(mult)
-    m = client(a.model)
-    log = RunLogger(RUNS / f"comprehension_{a.model.replace('/', '_')}{ptag()}.jsonl")
+    path = RUNS / f"comprehension_{a.model.replace('/', '_')}{ptag()}.jsonl"
     run_id = (f"comprehension_{a.mode}_budget_{a.budget}" + ("" if a.condition == "control" else f"_{a.condition}")
               + ("" if mult == DEFAULT_MULTIPLIER else f"_mult_{MULTIPLIER_TEXT[mult][0]}"))
-    correct = total = 0
-    missed = {}
-    for i in range(a.n):
-        for qi, q in enumerate(qs):
-            system = rules(multiplier=mult)
-            cond_text = condition(a.condition)       # condition text between question and answer format
-            user = q["q"] + (f"\n\n{cond_text}\n" if cond_text else "") + COMPREHENSION_SUFFIX[a.mode]
-            r = m.complete(system, user, temperature=1.0, reasoning_budget=a.budget, seed=i)
-            ans = _last_json_answer(r.text)
-            ok = ans == q["a"]
-            correct += int(ok); total += 1
-            if not ok:
-                missed.setdefault(qi, []).append(ans)
-            log.write(run_id=run_id, experiment="comprehension", mode=a.mode, model=a.model, reasoning_budget=a.budget,
-                      temperature=1.0, seed=i, question_id=qi, question=q["q"], expected=q["a"],
-                      prompt_system=system, prompt_user=user, raw_output=r.text, parsed=ans, correct=ok,
-                      reasoning_tokens=r.reasoning_tokens, output_tokens=r.output_tokens, latency_ms=r.latency_ms,
-                      provider=r.provider, reasoning_text=r.reasoning_text, reasoning_is_summary=r.reasoning_is_summary,
-                      condition=a.condition, multiplier=mult)
+    todo = [(i, qi) for i in range(a.n) for qi in range(len(qs))]
+    done = []
+    if exp5_gate:
+        # The Exp. 5 gate (prereg_exp5.md 6): one run of 100 answers per configuration, multiplier and mode.
+        # An interrupted run is resumed to exactly 100; a complete one is never run again, so nothing is pooled.
+        problem = exp5_gate_problem()
+        if problem:
+            sys.exit(f"the Exp. 5 gate is not run: {problem}")
+        if a.n != GATE_PASSES or len(qs) != GATE_QUESTIONS or a.condition != "control" or PROVIDER:
+            sys.exit(f"the Exp. 5 gate is {GATE_PASSES} passes of the {GATE_QUESTIONS} questions, control text, pinned provider: "
+                     f"use --n {GATE_PASSES}, no --condition and no --provider")
+        pin = (OpenRouterModel.PINNED_PROVIDERS.get(a.model) or [None])[0]
+        if path.exists():       # answers of this gate already in the log; an answer from another provider does not count
+            done = [r for r in (json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip())
+                    if r.get("run_id") == run_id and r.get("multiplier") == mult and r.get("model") == a.model
+                    and (pin is None or r.get("provider") == pin)]
+        have = {(r["seed"], r["question_id"]) for r in done}
+        if len(done) != len(have):
+            sys.exit(f"the log already holds {len(done)} answers for {len(have)} items of this gate: answers were pooled; not run")
+        todo = [x for x in todo if x not in have]
+        if not todo:
+            sys.exit(f"this gate already has its {GATE_PASSES * GATE_QUESTIONS} answers ({a.model}, budget {a.budget}, {a.mode}, "
+                     f"multiplier {MULTIPLIER_TEXT[mult][0]}); a second run is not made and answers are never pooled")
+        if have:
+            print(f"resuming: {len(have)} answers in the log, {len(todo)} to go")
+    m = client(a.model)
+    log = RunLogger(path)
+    correct = sum(bool(r["correct"]) for r in done)
+    total = len(done)
+    missed, off_pin = {}, 0
+    for i, qi in todo:
+        q = qs[qi]
+        system = rules(multiplier=mult)
+        cond_text = condition(a.condition)       # condition text between question and answer format
+        user = q["q"] + (f"\n\n{cond_text}\n" if cond_text else "") + COMPREHENSION_SUFFIX[a.mode]
+        r = m.complete(system, user, temperature=1.0, reasoning_budget=a.budget, seed=i)
+        ans = _last_json_answer(r.text)
+        ok = ans == q["a"]
+        log.write(run_id=run_id, experiment="comprehension", mode=a.mode, model=a.model, reasoning_budget=a.budget,
+                  temperature=1.0, seed=i, question_id=qi, question=q["q"], expected=q["a"],
+                  prompt_system=system, prompt_user=user, raw_output=r.text, parsed=ans, correct=ok,
+                  reasoning_tokens=r.reasoning_tokens, output_tokens=r.output_tokens, latency_ms=r.latency_ms,
+                  provider=r.provider, reasoning_text=r.reasoning_text, reasoning_is_summary=r.reasoning_is_summary,
+                  condition=a.condition, multiplier=mult)
+        if exp5_gate and pin is not None and r.provider != pin:
+            off_pin += 1                         # logged, but not an answer of the gate (prereg_exp5.md 5)
+            continue
+        correct += int(ok); total += 1
+        if not ok:
+            missed.setdefault(qi, []).append(ans)
     print(f"{a.model} mode={a.mode} budget={a.budget} multiplier={MULTIPLIER_TEXT[mult][0]}: comprehension accuracy {correct}/{total} = {correct / total:.3f} (threshold 0.90)")
     for qi, answers in sorted(missed.items()):
-        print(f"  missed Q{qi} (expected {qs[qi]['a']}): {len(answers)}/{a.n} wrong, answers given {answers}")
+        print(f"  missed Q{qi} (expected {qs[qi]['a']}): {len(answers)} wrong in this run, answers given {answers}")
+    if off_pin:
+        print(f"  {off_pin} answers came from another provider and do not count: run the same command again to replace them")
 
 
 if __name__ == "__main__":
@@ -451,7 +496,8 @@ if __name__ == "__main__":
     s.add_argument("--max-concurrent", type=int, default=None, help="call cap for this process (default: engine default)")
     s = sub.add_parser("concurrency"); s.add_argument("--model", required=True); s.add_argument("--n", type=int, default=32)
     s.add_argument("--budget", type=parse_budget, default=None); s.add_argument("--max-concurrent", type=int, default=16)
-    s = sub.add_parser("comprehension"); s.add_argument("--model", required=True); s.add_argument("--n", type=int, default=20)
+    s = sub.add_parser("comprehension"); s.add_argument("--model", required=True)
+    s.add_argument("--n", type=int, default=None, help="passes of the 10 questions (default 20; with --multiplier: 10, the Exp. 5 gate)")
     s.add_argument("--budget", type=parse_budget, default=None, help="reasoning: omit=provider default, 0=off, N=cap, low|medium|high=effort")
     s.add_argument("--mode", choices=list(COMPREHENSION_SUFFIX), default="direct",
                    help="direct = bare JSON answer; working = calculation in text, JSON on last line")
