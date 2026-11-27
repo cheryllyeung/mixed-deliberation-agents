@@ -547,3 +547,37 @@ controls of its own day.
 **e. Timing of the decision.** All of this was decided before any outcome value from Exp. 1, Exp. 2 or Exp. 3
 was inspected. Up to this point only operational records have been read: unit ids, block labels, timestamps,
 units and calls completed, validity and imputation flags, providers, retries, token counts and failure events.
+
+**Config and code change for D8 (27 Nov 2026, before any new call).**
+
+- `configs/exp3.yaml`: four cells are added, `A_replay_unpressured_rep`, `B_live_none_rep`,
+  `shock_unpressured_rep` and `steady_unpressured_rep`, each with `n: 30`, `replicate: true`, `replicate_of`
+  (the primary cell it replicates) and `seed_offset` (10,000,000, 20,000,000, 30,000,000 and 40,000,000, so
+  unit k of a replicate cell has seed0 = offset + 10,000 × k; the primary and secondary cells keep
+  seed0 = 10,000 × k). Type and reasoning levels are those of the replicated cell. No existing line of the
+  config was changed: models, levels, temperature, blocks, `order_seed`, call caps and the 14 existing cells are
+  as frozen.
+- `scripts/run_experiment.py`: a new option `--secondary-with-replicates` selects the secondary cells and the
+  replicate control cells and no primary cell (270 units), and writes to `runs/main/exp3_secondary/`, so the
+  files of the primary run under `runs/main/exp3/` are not touched and their hashes in
+  `data_manifest_20261126.json` stay valid. Replicate cells are never part of the default selection or of
+  `--include-secondary`; both select exactly what they selected before. The config check refuses a replicate
+  cell whose design differs from the cell it replicates or that has no seed offset. Result records get
+  `replicate` and `replicate_of`; every call record of a replicate unit gets `replicate: true`. The records keep
+  `experiment: exp3`. Prompts, the game loops in `engine/` and the call path are not changed.
+- `analysis/groups.py`: `exp3_select` and `exp3_cells` get `part` ("all", "primary", "second_day"). A replicate
+  unit stays under its own `_rep` label; a record whose replicate or secondary flag does not fit its label is
+  refused. The D7 options are refused on second-day records and, with `part="primary"`, are worked out on the
+  primary records alone. `secondary_cells(results, controls="concurrent" | "primary_day")` returns the cells of
+  the moderate-level contrasts with one or the other set of controls, for the existing estimators;
+  `replicate_stability` is the day-to-day check of (d). No estimator was changed, and the default call on the
+  primary records returns what it returned before.
+- Tests, on synthetic records and with FakeModel only (`tests/test_exp3_replicates.py`): replicate units are
+  never pooled into a primary cell; the default selection and the confirmatory estimators give the same result
+  with and without second-day records in the input; the default and `--include-secondary` selections and the
+  order of the primary run are unchanged; the second-day selection holds 30 units of each of the nine cells, 10
+  per cell in every block, and no primary unit; replicate seeds are disjoint from all other seeds;
+  `A_replay_unpressured_rep` and `C_replay_moderate` play the same sequences.
+
+If this run is interrupted, the same command is run again and only the undone units run, under the rules of D1,
+D2 and D5; an interruption is recorded in a new entry.

@@ -2,6 +2,7 @@
 
     python scripts/run_experiment.py configs/exp1.yaml --dry-run      # FakeModel, counts + cost/time estimate
     python scripts/run_experiment.py configs/exp3.yaml --include-secondary
+    python scripts/run_experiment.py configs/exp3.yaml --secondary-with-replicates   # deviations.md D8
     python scripts/run_experiment.py configs/exp3.yaml --dry-run --n-primary openai/gpt-oss-20b=50 \
         --n-primary anthropic/claude-haiku-4.5=30 --max-concurrent 16 --simulate-latency 0.002
 
@@ -145,6 +146,31 @@ def validate(cfg: dict):
             raise ValueError(f"cell {c['label']}: unknown type {c['type']}")
         if int(c["n"]) < blocks:
             raise ValueError(f"cell {c['label']}: n={c['n']} < blocks={blocks}; a block would miss this cell")
+    labels = [c["label"] for c in cfg["cells"]]
+    if len(labels) != len(set(labels)):
+        raise ValueError("cell labels must be unique")
+    by_label = {c["label"]: c for c in cfg["cells"]}
+    design = ("type", "focal_level", "others_level", "level", "condition", "groupmates", "models")
+    for c in cfg["cells"]:
+        if not c.get("replicate"):
+            if "replicate_of" in c:
+                raise ValueError(f"cell {c['label']}: replicate_of without replicate: true")
+            continue
+        # A replicate control cell (deviations.md D8): the design of the cell it replicates, its own label,
+        # and seeds that no other cell uses.
+        src = by_label.get(c.get("replicate_of"))
+        if src is None or src.get("replicate") or src.get("secondary"):
+            raise ValueError(f"cell {c['label']}: replicate_of must name a primary cell")
+        if any(c.get(x) != src.get(x) for x in design):
+            raise ValueError(f"cell {c['label']}: design differs from {src['label']}")
+        if int(c.get("seed_offset", 0)) < MIN_REPLICATE_SEED_OFFSET:
+            raise ValueError(f"cell {c['label']}: a replicate cell needs seed_offset >= {MIN_REPLICATE_SEED_OFFSET}")
+
+
+# Seeds of a cell without seed_offset stay below this: unit seed0 is 10,000 x k (k < 1,000 units per cell),
+# a rerun adds 100,000 per attempt, and a call adds at most 100 x 10 + 3.
+MIN_REPLICATE_SEED_OFFSET = 10_000_000
+SELECTIONS = ("default", "second_day")
 
 
 def _level(cfg, model, name):
@@ -153,25 +179,37 @@ def _level(cfg, model, name):
     return (name in levels), levels.get(name)
 
 
-def expand(cfg: dict, include_secondary: bool = False, n_primary: dict | None = None) -> list[Unit]:
+def expand(cfg: dict, include_secondary: bool = False, n_primary: dict | None = None,
+           select: str = "default") -> list[Unit]:
     """n_primary: {model: n} replaces n in that model's primary (non-secondary) cells. Planning only:
-    main() accepts it with --dry-run and nothing else."""
+    main() accepts it with --dry-run and nothing else.
+
+    select = "default": the primary cells, and the secondary cells if include_secondary. Replicate control
+    cells (`replicate: true`, deviations.md D8) are never part of it.
+    select = "second_day": the secondary cells and the replicate control cells, and no primary cell
+    (--secondary-with-replicates)."""
+    if select not in SELECTIONS:
+        raise ValueError(f"select must be one of {SELECTIONS}")
     units, blocks = [], int(cfg.get("blocks", 1))
     n_primary = n_primary or {}
     for c in cfg["cells"]:
-        if c.get("secondary") and not include_secondary:
+        if select == "second_day":
+            if not (c.get("secondary") or c.get("replicate")):
+                continue
+        elif c.get("replicate") or (c.get("secondary") and not include_secondary):
             continue
         for model in c.get("models", list(cfg["models"])):
             needed = [c[x] for x in ("level", "focal_level", "others_level") if x in c]
             if not all(_level(cfg, model, lv)[0] for lv in needed):
                 continue                    # e.g. Qwen has no "moderate" level
-            n = int(c["n"]) if c.get("secondary") or model not in n_primary else int(n_primary[model])
+            fixed_n = c.get("secondary") or c.get("replicate") or model not in n_primary
+            n = int(c["n"]) if fixed_n else int(n_primary[model])
             if n < blocks:
                 raise ValueError(f"cell {c['label']}, {model}: n={n} < blocks={blocks}")
             cell = c if n == int(c["n"]) else {**c, "n": n}
             for k in range(n):
                 units.append(Unit(unit_id=f"{model}|{c['label']}|{k}", model=model, label=c["label"], type=c["type"],
-                                  k=k, block=k % blocks, seed0=k * 10_000, cell=cell))
+                                  k=k, block=k % blocks, seed0=int(c.get("seed_offset", 0)) + k * 10_000, cell=cell))
     return units
 
 
@@ -333,6 +371,7 @@ class Runner:
         c, exp = u.cell, self.cfg["experiment"]
         log = BlockLogger(self._log(u.model), block=u.block, unit_id=u.unit_id,
                           **({"exploratory": True} if u.cell.get("exploratory") else {}),
+                          **({"replicate": True} if u.cell.get("replicate") else {}),
                           **({"resumed": True} if self.resumed else {}),
                           **({"variant": self.cfg["variant"]} if self.cfg.get("variant") else {}))
         run_id = f"{exp}|{u.label}"
@@ -362,6 +401,7 @@ class Runner:
                "levels": {x: c[x] for x in ("level", "focal_level", "others_level") if x in c},
                "condition": cond, "groupmates": c.get("groupmates", "human"), "secondary": bool(c.get("secondary")),
                "exploratory": bool(c.get("exploratory")),
+               "replicate": bool(c.get("replicate")), "replicate_of": c.get("replicate_of"),
                "resumed": self.resumed, "pass_started_ts": self.pass_started,
                "variant": self.cfg.get("variant"), "provider_override": (self.cfg.get("providers") or {}).get(u.model),
                "ts": time.time(), **outcome}
@@ -482,6 +522,9 @@ def main():
     ap.add_argument("config")
     ap.add_argument("--dry-run", action="store_true", help="FakeModel; writes to runs/main/_dryrun/<exp> and prints estimates")
     ap.add_argument("--include-secondary", action="store_true")
+    ap.add_argument("--secondary-with-replicates", action="store_true",
+                    help="run only the secondary cells and the replicate control cells, no primary cell "
+                         "(deviations.md D8); output goes to runs/main/<exp>_secondary")
     ap.add_argument("--workers", type=int, default=16, help="concurrent units (model calls are capped separately)")
     ap.add_argument("--out", default=None)
     ap.add_argument("--max-concurrent", type=int, default=None,
@@ -498,19 +541,26 @@ def main():
     a = ap.parse_args()
     if (a.n_primary or a.simulate_latency or a.ignore_model_caps) and not a.dry_run:
         ap.error("--n-primary, --simulate-latency and --ignore-model-caps are planning options; use them with --dry-run")
+    if a.secondary_with_replicates and (a.include_secondary or a.n_primary):
+        ap.error("--secondary-with-replicates is not combined with --include-secondary or --n-primary")
     cfg = apply_variant(load_config(a.config), a.variant)
     exp = cfg["experiment"]
+    # records keep experiment = exp; only the output directory differs for the second-day selection
+    out_name = f"{exp}_secondary" if a.secondary_with_replicates else exp
     n_primary = {m: int(n) for m, n in (x.rsplit("=", 1) for x in a.n_primary)}
     if set(n_primary) - set(cfg["models"]):
         ap.error(f"--n-primary: unknown model {sorted(set(n_primary) - set(cfg['models']))}")
-    units = expand(cfg, a.include_secondary, n_primary)
+    units = expand(cfg, a.include_secondary, n_primary,
+                   select="second_day" if a.secondary_with_replicates else "default")
+    if not units:
+        ap.error("the selection contains no unit")
     # process-wide cap: --max-concurrent, else the config's max_concurrent_total, else the engine default
     total = a.max_concurrent or cfg.get("max_concurrent_total")
     cap = game.set_max_concurrent_calls(total) if total else game.max_concurrent_calls()
 
     if a.dry_run:
         from engine.models import FakeModel
-        out = Path(a.out or ROOT / "runs/main/_dryrun" / exp)
+        out = Path(a.out or ROOT / "runs/main/_dryrun" / out_name)
         if out.exists():
             shutil.rmtree(out)              # dry-run output only
         factory = (timed_fake_factory(a.simulate_latency, cfg) if a.simulate_latency
@@ -518,11 +568,12 @@ def main():
     else:
         from dotenv import load_dotenv
         load_dotenv(ROOT / ".env")
-        out = Path(a.out or ROOT / "runs/main" / exp)
+        out = Path(a.out or ROOT / "runs/main" / out_name)
         factory = real_factory(cfg)
 
     print(f"{exp}: {len(units)} units in {len(cell_counts(units))} model x cell combinations"
-          f"{' (incl. secondary)' if a.include_secondary else ''}")
+          f"{' (incl. secondary)' if a.include_secondary else ''}"
+          f"{' (secondary and replicate control cells only)' if a.secondary_with_replicates else ''}")
     for (m, lab), n in sorted(cell_counts(units).items()):
         print(f"  {m:28s} {lab:24s} {n}")
     runner = Runner(cfg, out, factory, a.workers, a.dry_run, use_model_caps=not a.ignore_model_caps)

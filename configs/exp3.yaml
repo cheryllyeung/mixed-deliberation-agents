@@ -32,3 +32,12 @@ cells:
   - {label: E_live_focal_moderate, type: live, focal_level: moderate, others_level: baseline, n: 30, secondary: true}
   - {label: shock_moderate,        type: shock,  focal_level: moderate, n: 30, secondary: true}
   - {label: steady_moderate,       type: steady, focal_level: moderate, n: 30, secondary: true}
+  # --- replicate controls (deviations.md D8, 27 Nov 2026) ---
+  # Run only with --secondary-with-replicates, interleaved with the secondary cells in the same blocks.
+  # Never part of the default selection or of --include-secondary; never pooled into the primary cells.
+  # A_replay_unpressured_rep plays the same 30 sequences as C_replay_moderate (the first 30 of the 50).
+  # seed_offset: seeds disjoint from every seed of the primary and secondary cells.
+  - {label: A_replay_unpressured_rep, type: replay, focal_level: baseline, n: 30, replicate: true, replicate_of: A_replay_unpressured, seed_offset: 10000000}
+  - {label: B_live_none_rep,          type: live, focal_level: baseline, others_level: baseline, n: 30, replicate: true, replicate_of: B_live_none, seed_offset: 20000000}
+  - {label: shock_unpressured_rep,    type: shock,  focal_level: baseline, n: 30, replicate: true, replicate_of: shock_unpressured, seed_offset: 30000000}
+  - {label: steady_unpressured_rep,   type: steady, focal_level: baseline, n: 30, replicate: true, replicate_of: steady_unpressured, seed_offset: 40000000}

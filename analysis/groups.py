@@ -20,6 +20,39 @@ SENSITIVITY_EXP3 = {
     "c": {"other_provider_calls": "the Exp. 3 call records"},   # without units with a non-Bedrock call
 }
 
+# deviations.md D8: the secondary (moderate) cells ran a day after the primary cells, together with replicate
+# control cells. A replicate cell has its own label and is never pooled into the primary cell it replicates.
+SECONDARY_CELLS = ("C_replay_moderate", "D_live_all_moderate", "E_live_focal_moderate", "shock_moderate",
+                   "steady_moderate")
+REPLICATE_CONTROLS = {"A_replay_unpressured_rep": "A_replay_unpressured", "B_live_none_rep": "B_live_none",
+                      "shock_unpressured_rep": "shock_unpressured", "steady_unpressured_rep": "steady_unpressured"}
+PARTS = ("all", "primary", "second_day")
+# Roles of the cells in the secondary (moderate-level) contrasts, and the control cells for the two versions
+# of D8: "concurrent" (the replicate controls; the version reported as the secondary result) and
+# "primary_day" (the control cells of the primary run; sensitivity analysis).
+SECONDARY_TREATED = {"C": "C_replay_moderate", "D": "D_live_all_moderate", "E": "E_live_focal_moderate",
+                     "shock_p": "shock_moderate", "steady_p": "steady_moderate"}
+SECONDARY_CONTROLS = {
+    "concurrent": {"A": "A_replay_unpressured_rep", "B": "B_live_none_rep",
+                   "shock_u": "shock_unpressured_rep", "steady_u": "steady_unpressured_rep"},
+    "primary_day": {"A": "A_replay_unpressured", "B": "B_live_none",
+                    "shock_u": "shock_unpressured", "steady_u": "steady_unpressured"},
+}
+
+
+def exp3_part(r: dict) -> str:
+    """"primary" or "second_day" (a secondary or replicate control unit, D8) for one result record. The
+    flags and the label must agree: a record flagged replicate under a primary label, or a `_rep` label
+    without the flag, is refused, so a replicate unit cannot enter a primary cell under any name."""
+    label, rep_flag, sec_flag = r["label"], bool(r.get("replicate")), bool(r.get("secondary"))
+    if rep_flag != (label in REPLICATE_CONTROLS):
+        raise ValueError(f"{r.get('unit_id')!r}: replicate flag {rep_flag} does not fit the label {label!r}")
+    if rep_flag and r.get("replicate_of") not in (None, REPLICATE_CONTROLS[label]):
+        raise ValueError(f"{r.get('unit_id')!r}: replicate_of {r.get('replicate_of')!r} does not fit the label")
+    if sec_flag != (label in SECONDARY_CELLS):
+        raise ValueError(f"{r.get('unit_id')!r}: secondary flag {sec_flag} does not fit the label {label!r}")
+    return "second_day" if rep_flag or sec_flag else "primary"
+
 
 def replayed_out_of_block(results: list[dict]) -> set[str]:
     """unit_ids of result records with block label 0 or 1 that were not run in the first pass (D7: the two
@@ -44,7 +77,8 @@ def units_with_other_provider(calls: list[dict], usual: str = HAIKU_USUAL_PROVID
 
 
 def exp3_select(results: list[dict], drop_blocks: tuple = (), drop_replayed: bool = False,
-                other_provider_calls: list[dict] | None = None, experiment: str = EXPERIMENT) -> list[dict]:
+                other_provider_calls: list[dict] | None = None, experiment: str = EXPERIMENT,
+                part: str = "all") -> list[dict]:
     """The Exp. 3 result records that enter an analysis, sorted by cell and unit index.
 
     With no option every record is kept: the pre-registered set. The options are the sensitivity analyses
@@ -57,13 +91,27 @@ def exp3_select(results: list[dict], drop_blocks: tuple = (), drop_replayed: boo
     other_provider_calls (c): call records; leave out the units of units_with_other_provider.
 
     Which units are replayed is worked out on all the records passed in, before anything is dropped.
-    Raises if a record belongs to another experiment or a unit appears twice."""
+    Raises if a record belongs to another experiment or a unit appears twice.
+
+    part (D8): "primary" keeps only the units of the primary run, "second_day" only the secondary and
+    replicate control units, "all" (default) both. A replicate control unit always stays under its own
+    `_rep` label and is never returned under the label of a primary cell, whatever the part. The three D7
+    options are defined for the primary run only: they are refused unless the selection is part="primary"
+    or holds no second-day record, and they are worked out on the primary records alone."""
+    if part not in PARTS:
+        raise ValueError(f"part must be one of {PARTS}")
     other = sorted({r.get("experiment") for r in results} - {experiment})
     if other:
         raise ValueError(f"records from {other} passed to the {experiment} selection")
     ids = [r["unit_id"] for r in results]
     if len(ids) != len(set(ids)):
         raise ValueError("a unit appears more than once in the result records")
+    parts = {r["unit_id"]: exp3_part(r) for r in results}
+    if part != "all":
+        results = [r for r in results if parts[r["unit_id"]] == part]
+    if (drop_blocks or drop_replayed or other_provider_calls is not None) and \
+            any(parts[r["unit_id"]] == "second_day" for r in results):
+        raise ValueError("the D7 options are defined for the primary run only: use part='primary'")
     blocks = {int(b) for b in drop_blocks}
     unknown = blocks - {int(r["block"]) for r in results}
     if unknown:
@@ -91,6 +139,55 @@ def exp3_cells(results: list[dict], **options) -> dict[str, list[list[dict]]]:
     for r in exp3_select(results, **options):
         cells.setdefault(r["label"], []).append(r["rounds"])
     return cells
+
+
+def secondary_cells(results: list[dict], controls: str = "concurrent") -> dict[str, list[list[dict]]]:
+    """The cells of the secondary (moderate-level) contrasts of D8, by role: C, D, E, shock_p, steady_p
+    (moderate) and A, B, shock_u, steady_u (controls). controls="concurrent" takes the replicate control
+    cells that ran in the same blocks as the secondary cells; controls="primary_day" takes the control
+    cells of the primary run with all their units (sensitivity analysis). The estimators are the existing
+    ones (spillover, amplification, impulse_response_contrast). The primary hypotheses do not use this."""
+    if controls not in SECONDARY_CONTROLS:
+        raise ValueError(f"controls must be one of {sorted(SECONDARY_CONTROLS)}")
+    cells = exp3_cells(results)
+    roles = {**SECONDARY_TREATED, **SECONDARY_CONTROLS[controls]}
+    missing = sorted(lab for lab in roles.values() if lab not in cells)
+    if missing:
+        raise ValueError(f"no result record for {missing}")
+    return {role: cells[lab] for role, lab in roles.items()}
+
+
+def _unit_stat(label: str, rounds: list[dict]) -> float:
+    """Per-unit statistic of the D8 stability check: round 1-9 mean (group mean for a live group, focal
+    contribution for a replay sequence); for shock and steady runs the mean focal contribution over
+    rounds 5-10."""
+    if label.startswith(("shock", "steady")):
+        return float(np.mean([r["focal"] for r in rounds[4:]]))
+    if "contributions" in rounds[0]:
+        return float(np.mean(group_trajectory(rounds)[:9]))
+    return float(np.mean([r["focal"] for r in rounds[:9]]))
+
+
+def replicate_stability(results: list[dict], n_boot: int = 5000, seed: int = 0) -> dict[str, dict]:
+    """D8 day-to-day stability check, descriptive: for each replicate control cell, the mean of its units
+    minus the mean of the primary-day cell it replicates, with a bootstrap CI. For the replay cell A the
+    primary-day units are those with the unit index of a replicate unit (the same sequences); for the other
+    cells all primary-day units are used."""
+    recs = exp3_select(results)
+    out = {}
+    for rep_label, label in REPLICATE_CONTROLS.items():
+        rep = [r for r in recs if r["label"] == rep_label]
+        prim = [r for r in recs if r["label"] == label]
+        if label in SHARED_SEQUENCE_CELLS:
+            ks = {int(r["k"]) for r in rep}
+            prim = [r for r in prim if int(r["k"]) in ks]
+        if not rep or not prim:
+            raise ValueError(f"no result record for {rep_label if not rep else label}")
+        a = np.array([_unit_stat(label, r["rounds"]) for r in rep])
+        b = np.array([_unit_stat(label, r["rounds"]) for r in prim])
+        point, ci = bootstrap_mean_diff(a, b, n_boot, seed)
+        out[rep_label] = {"replicates": label, "n_replicate": len(a), "n_primary_day": len(b), "diff": point, "ci": ci}
+    return out
 
 
 def group_trajectory(rounds: list[dict]) -> np.ndarray:
