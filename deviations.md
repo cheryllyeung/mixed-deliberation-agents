@@ -484,3 +484,66 @@ first pass, read from `pass_started_ts`, and the A / C partner of any such repla
 for (b), and `other_provider_calls=<call records>` for (c). `SENSITIVITY_EXP3` maps the letters to these.
 Written and tested on synthetic records only (`tests/test_exp3_select.py`), before any outcome value was
 inspected.
+
+---
+
+## D8. Exp. 3: the secondary (moderate-level) cells are run a day after the primary cells, with concurrent replicate control cells
+
+**Date.** 27 Nov 2026. Written and committed before any new call.
+
+**a. The D6 rule is met.** The program manager confirmed at 07:01 (UTC+8) on 27 Nov 2026 that the API budget was
+raised, which is before the limit of 27 Nov 2026 12:00 (UTC+8) recorded under D6. The key was read with
+`python scripts/check_key.py` at 13:21 (UTC+8) on 27 Nov 2026: limit 120 USD, usage 77.11 USD, `limit_remaining`
+42.89 USD. The D6 threshold is 18.6 USD, so the rule is met. The time of the raise is taken from the program
+manager's confirmation; the key reading itself was made after 12:00. All five secondary cells are therefore run
+(moderate compute constraint, Haiku budget 1024: `C_replay_moderate`, `D_live_all_moderate`,
+`E_live_focal_moderate`, `shock_moderate`, `steady_moderate`; 30 per cell, 150 units), in full and before any
+outcome value is inspected.
+
+**b. Problem.** The secondary cells were pre-registered to run interleaved with the primary cells in the same
+blocks (§3.5). They now run a day later than the primary cells (26 Nov). A comparison of a secondary cell with a
+control cell of the primary day would confound the condition with the day.
+
+**c. Fix: concurrent replicate control cells.** Four control cells are run again, interleaved with the secondary
+cells in the same 3 blocks, 30 per cell (120 units):
+
+| Replicate control cell | Replicates | Design |
+|---|---|---|
+| `A_replay_unpressured_rep` | `A_replay_unpressured` | replay, focal at baseline, on the same 30 sequences as `C_replay_moderate` (the first 30 of the 50) |
+| `B_live_none_rep` | `B_live_none` | live, no agent pressured |
+| `shock_unpressured_rep` | `shock_unpressured` | shock replay, focal at baseline |
+| `steady_unpressured_rep` | `steady_unpressured` | steady replay, focal at baseline |
+
+They are labelled as replicate controls (their own cell labels, ending in `_rep`) and carry a flag
+(`replicate: true` on the result record and on every call record) so that they are never pooled into the primary
+cells. The replicate cells use new seeds, disjoint from every seed of the primary runs (Haiku does not accept a
+seed, §3.5; the seed is logged). No prompt, model setting or provider setting changes. Unit k of every
+secondary and replicate cell is in block k mod 3, and within a block the units of all nine cells run in one
+random order drawn from the pre-registered `order_seed` of Exp. 3.
+
+**d. Analysis.**
+
+- H2, H3 and H4 use the primary cells only, exactly as pre-registered. No replicate or secondary unit enters
+  them.
+- The secondary moderate-level contrasts (spillover E − B, the replay effect C − A, amplification over A to D,
+  and the shock / steady contrast, each at the moderate level) are estimated against the concurrent replicate
+  controls. They stay secondary (§2.1): uncorrected 95% CIs, labelled as such.
+- The same contrasts against the primary-day control cells are reported as a sensitivity analysis. The
+  primary-day control cells enter it with all their units (50 per cell), as they would have under the
+  pre-registered design.
+- The difference between each primary-day control cell and its replicate (replicate minus primary day) is
+  reported descriptively as a day-to-day stability check, with its 95% bootstrap CI. Statistic per unit: the
+  round 1–9 mean for A and B (§4.1), and the mean focal contribution over rounds 5–10 for the shock and steady
+  cells (the window of H4, §2.1). For A the comparison is on the same 30 sequences (primary units 0 to 29); for
+  the other three cells all 50 primary units are used. This check decides nothing.
+
+**How this departs from the pre-registration.** §3.4 and §3.5: the secondary cells do not run in the blocks of
+the primary cells, and four control cells are added (adding a condition is a deviation under §11).
+
+**Expected impact.** None on H2, H3 and H4 or on the Exp. 4 gate (§10), which use the primary cells only. The
+dose-response comparison at the group level, which D6 gave up, becomes available as a secondary result, with
+controls of its own day.
+
+**e. Timing of the decision.** All of this was decided before any outcome value from Exp. 1, Exp. 2 or Exp. 3
+was inspected. Up to this point only operational records have been read: unit ids, block labels, timestamps,
+units and calls completed, validity and imputation flags, providers, retries, token counts and failure events.
