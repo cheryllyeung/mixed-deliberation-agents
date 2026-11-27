@@ -172,29 +172,73 @@ def validate(cfg: dict):
             raise ValueError(f"cell {c['label']}: a replicate cell needs seed_offset >= {MIN_REPLICATE_SEED_OFFSET}")
 
 
-# An experiment listed here is run for real only when its tag exists and points at an ancestor of the current
-# commit (prereg_exp5.md 6). Dry runs (FakeModel, no API call) are always allowed.
+# An experiment listed here is run for real only when (prereg_exp5.md 6): its tag exists; the tag points at an
+# ancestor of the current commit; the files in FROZEN_PATHS are the same as at the tag; and the working tree is
+# clean. Dry runs (FakeModel, no API call) are always allowed.
 REQUIRED_TAGS = {"exp5": "exp5-frozen"}
+FROZEN_PATHS = {"exp5": ("prereg_exp5.md", "configs/exp5.yaml", "prompts", "analysis/exp5.py")}
 
 
-def required_tag_problem(experiment: str, root: Path | None = None) -> str | None:
-    """None if a real run of this experiment may start; otherwise the reason it may not."""
+def required_tag_problem(experiment: str, root: Path | None = None, require_clean: bool = True) -> str | None:
+    """None if a real run of this experiment may start; otherwise the reason it may not.
+
+    Clean working tree: no uncommitted change to any tracked file, and no untracked file inside FROZEN_PATHS.
+    require_clean=False drops only that condition (the comprehension gate writes its log to tracked files, so
+    the tree is not clean between two gate commands); the files in FROZEN_PATHS must still equal the tag."""
     tag = REQUIRED_TAGS.get(experiment)
     if tag is None:
         return None
-    root = Path(root or ROOT)
+    root, paths = Path(root or ROOT), FROZEN_PATHS[experiment]
 
     def git(*a):
         return subprocess.run(["git", *a], cwd=root, capture_output=True, text=True)
     try:
         at = git("rev-parse", "-q", "--verify", f"refs/tags/{tag}^{{commit}}")
-        if at.returncode != 0 or not at.stdout.strip():
+        commit = at.stdout.strip()
+        if at.returncode != 0 or not commit:
             return f"the tag {tag} does not exist"
-        if git("merge-base", "--is-ancestor", at.stdout.strip(), "HEAD").returncode != 0:
+        if git("merge-base", "--is-ancestor", commit, "HEAD").returncode != 0:
             return f"the tag {tag} does not point at an ancestor of the current commit"
+        diff = git("diff", "--name-only", commit, "--", *paths)          # the files as they are now against the tag
+        new = git("status", "--porcelain", "--untracked-files=all", "--", *paths)
+        if diff.returncode != 0 or new.returncode != 0:
+            return f"the files frozen by the tag {tag} could not be compared ({(diff.stderr or new.stderr).strip()})"
+        changed = sorted(set(diff.stdout.split()) | {ln[3:] for ln in new.stdout.splitlines() if ln.startswith("??")})
+        if changed:
+            return f"changed since the tag {tag}: {', '.join(changed)}"
+        if require_clean:
+            st = git("status", "--porcelain", "--untracked-files=no")
+            if st.returncode != 0:
+                return f"the working tree could not be checked ({st.stderr.strip()})"
+            if st.stdout.strip():
+                dirty = ", ".join(ln[3:] for ln in st.stdout.splitlines())
+                return f"the working tree is not clean (uncommitted changes: {dirty})"
     except Exception as e:  # noqa: BLE001
         return f"the tag {tag} could not be checked ({e})"
     return None
+
+
+KEY_FIELDS = ("limit", "usage", "limit_remaining")
+
+
+def record_run_start(out: Path, experiment: str, key_status, root: Path | None = None) -> dict:
+    """Append one line to <out>/run_info.jsonl when a real run of a tagged experiment starts: time, commit, tag,
+    and the limit, usage and remaining balance of the API key (prereg_exp5.md 8). key_status() returns those
+    three numbers; the key itself is never passed to this function and is never written."""
+    root = Path(root or ROOT)
+
+    def git(*a):
+        return subprocess.run(["git", *a], cwd=root, capture_output=True, text=True).stdout.strip()
+    status = key_status()
+    tag = REQUIRED_TAGS.get(experiment)
+    rec = {"ts": time.time(), "experiment": experiment, "git_commit": git("rev-parse", "HEAD"), "tag": tag,
+           "tag_commit": git("rev-parse", "-q", "--verify", f"refs/tags/{tag}^{{commit}}") if tag else None,
+           "key": {k: status.get(k) for k in KEY_FIELDS}}
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    with (out / "run_info.jsonl").open("a", encoding="utf-8") as f:
+        f.write(json.dumps(rec) + "\n")
+    return rec
 
 
 # Seeds of a cell without seed_offset stay below this: unit seed0 is 10,000 x k (k < 1,000 units per cell),
@@ -608,6 +652,13 @@ def main():
         from dotenv import load_dotenv
         load_dotenv(ROOT / ".env")
         out = Path(a.out or ROOT / "runs/main" / out_name)
+        if exp in REQUIRED_TAGS:            # the key's balance at the start of the run (never the key)
+            try:
+                from check_key import key_status
+                start = record_run_start(out, exp, key_status)
+            except Exception as e:  # noqa: BLE001
+                sys.exit(f"{exp} is not run: the balance of the API key could not be read and recorded ({type(e).__name__})")
+            print(f"run start recorded in {out / 'run_info.jsonl'}: key {start['key']}")
         factory = real_factory(cfg)
 
     print(f"{exp}: {len(units)} units in {len(cell_counts(units))} model x cell combinations"
