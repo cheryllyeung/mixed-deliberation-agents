@@ -781,3 +781,53 @@ configurations have low direct-mode accuracy, which was stated in prereg §5 but
 
 **Check.** After the change, `scripts/run_analysis.py` is run again and every table of the earlier runs must be
 byte-identical.
+
+---
+
+## D11. A new experiment, Exp. 5 (incentive sensitivity), is added after the results of Exp. 1 to 3 were seen
+
+**Date.** 27 Nov 2026, 22:52 (UTC+8). **Written after the results of Exp. 1 to 3 had been seen**
+(outcome values first inspected on 27 Nov 2026 at 14:47, A3; the pre-registered analysis, D9, D10 and E1 to E6
+were already run and read). Written before any code for Exp. 5 was changed or added, before any Exp. 5 data
+were collected, and before any API call for it. Adding an experiment is a deviation under prereg §11.
+
+**a. New experiment.**
+
+- *What.* Exp. 5 uses the Exp. 2 strategy-method prompt (human framing, control text) with the pool
+  multiplier varied over 0.8, 1.2, 1.6, 2.4, 3.2 and 4.8 (marginal return per point 0.2, 0.3, 0.4, 0.6, 0.8
+  and 1.2). Each multiplier is run per model at its baseline and at its most constrained reasoning level
+  (Haiku 8000 and 0, Qwen reasoning on and off, gpt-oss high and medium): 36 cells of 100 agents, 3 blocks,
+  the unit seeds of the Exp. 2 scheme and a new within-block order seed.
+- *Reason.* To measure whether the contribution responds to the incentive (the marginal return), and whether
+  that response differs between the baseline and the constrained reasoning level. Exp. 1 to 3 hold the
+  multiplier at 1.6, so they cannot show this.
+- *Status.* The design, hypotheses, outcomes, sample sizes and analysis are fixed in a separate addendum,
+  prereg_exp5.md, at the repo root. The design was chosen with the results of Exp. 1 to 3 known. Exp. 5 is
+  confirmatory only with respect to its own addendum, and only if the addendum is committed and tagged before
+  any Exp. 5 data are collected. It does not have the standing of the freeze of 24 Nov 2026 (v1.0-frozen),
+  it decides none of H1 to H4, and it does not enter the Exp. 4 gate (prereg §10).
+- *Reporting.* Exp. 5 results go to their own section and tables. Nothing is added to sections a to f of
+  results/RESULTS.md, and Exp. 5 records are never pooled with Exp. 2 records.
+
+**b. Prompt rendering and engine code gain a multiplier parameter.**
+
+- engine.prompts.rules() and strategy_prompt() get a multiplier argument. With the default (1.6) they return
+  the frozen text byte for byte; prompts/rules.txt is not edited. For another multiplier the two numbers in
+  the rules (the multiplier and the marginal return) are replaced, with fixed number formatting.
+- AgentConfig gets a multiplier field (default 1.6), written on every call record. Records of Exp. 1 to 3
+  do not have the field; they were all run at 1.6.
+- The driver reads a multiplier per cell; configs/exp5.yaml is new. The comprehension gate command takes a
+  multiplier, with answer keys per multiplier checked against engine.payoff. A new analysis module holds the
+  Exp. 5 estimator; the frozen functions in analysis/ are not changed.
+- Under prereg §11 this is a change to engine code that affects what the model sees, for Exp. 5 only.
+
+**c. Second API key.** From Exp. 5 on, API calls use a second OpenRouter key, issued by TARA. The base URL
+(https://openrouter.ai/api/v1), the model routes and the provider pins (Qwen3-14B on DeepInfra, gpt-oss-20b
+on Darkbloom, fallbacks off) are unchanged. The key is not written to any log. The balance and budget notes
+of D1, D6 and D8 refer to the first key.
+
+**Expected impact.** None on any reported result of Exp. 1 to 3.
+
+**Check.** The configs of Exp. 1 to 3 must expand to the same unit ids and seeds as before, the default
+prompts must be byte-identical to the frozen text, and a rerun of scripts/run_analysis.py must leave every
+existing result file byte-identical.
