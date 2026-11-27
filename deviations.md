@@ -625,3 +625,62 @@ on Cheryl Yeung's go-ahead for the pre-registered analysis. Before that time:
 Until this time only operational records had been read: unit ids, cell and block labels, sequence ids,
 timestamps, units and calls completed, validity and imputation flags, providers, retries, token counts and
 failure events.
+
+---
+
+## D9. Block-stratified bootstrap for the Exp. 3 estimators; the mixed model of §4.3
+
+**Date.** 27 Nov 2026. **Written after the confirmatory results were inspected.** The pre-registered analysis
+was run on 27 Nov 2026 (results committed in `8569145`), and its results were read before this entry was
+written. Nothing in this entry changes a reported result; it adds to the report.
+
+**a. Block-stratified bootstrap in Exp. 3.**
+
+- *What was found.* Prereg §3.5 says that for bootstrap CIs "resampling is stratified by block". The frozen
+  estimators of `analysis/groups.py` (`bootstrap_mean_diff`, `spillover`, `amplification`,
+  `impulse_response_contrast`, `pressured_agent_loss`) resample the units of a cell without stratifying by
+  block. The Exp. 2 estimator (`analysis.individual.pressure_effects`) does stratify. The first run used the
+  frozen functions as they are.
+- *Decision.* The frozen-code results stay as reported and keep their verdicts. A block-stratified version of
+  every Exp. 3 quantity is added and reported side by side with the frozen-code version, with a statement of
+  whether any verdict differs: H2 (spillover), H3 (ratio and interaction, and the two effects that enter them),
+  H4 (the impulse contrast), the pressured-agent loss, the two payoff gaps, and the D8 moderate-level contrasts
+  (against the concurrent replicate controls and against the primary-day controls).
+- *Code.* The estimators get an optional argument that gives the block of every unit. When it is given, each
+  cell is resampled within its blocks (the units of a block are drawn with replacement from that block, block
+  sizes kept), with the same number of resamples (5,000), the same seed (0) and the same percentile CI. When it
+  is not given, the functions run exactly as frozen: the default is unchanged and returns the same numbers.
+  Tested on synthetic records. Point estimates are the same in both versions; only the CIs can differ.
+
+**b. Mixed model of §4.3.**
+
+- *What was found.* §4.3 lists a mixed model, `contribution ~ compute_level × feedback(live/replay) × round +
+  block + (1 | unit)` (compute-constraint channel only). It was not computed in the first run. It is computed
+  now and added to section d of `results/RESULTS.md`. It is a secondary outcome.
+- *Specification.* The prereg gives the formula only. The details below are fixed here, after the confirmatory
+  results were seen and before the model was fitted:
+  - Cells: the four cells of the amplification design, A (replay, baseline), B (live, baseline), C (replay,
+    severe), D (live, all four severe). E is not in the model: it mixes two levels within a group.
+  - One observation per unit and round. For a live group the observation is the mean contribution of its four
+    agents in that round; for a replay sequence it is the focal agent's contribution. This is the unit of the
+    primary group outcome (§4.1).
+  - Rounds 1 to 9, the pre-registered round window. Round enters as a number, centred at round 5, so the other
+    coefficients are effects at the middle of the window.
+  - `compute_level`: severe against baseline (reference). `feedback`: live against replay (reference). All
+    interactions up to the three-way one. Block: fixed effect, 3 levels, block 0 as reference.
+  - Random intercept for the unit (group or sequence). Linear mixed model fitted by REML with
+    `statsmodels.MixedLM`; 95% Wald CIs.
+  - The same model is fitted for the moderate level on the cells of the second day (D8: `A_replay_unpressured_rep`,
+    `B_live_none_rep`, `C_replay_moderate`, `D_live_all_moderate`) and reported with the D8 results, labelled
+    secondary.
+- *Code.* A function `mixed_model` is added to `analysis/groups.py`, tested on synthetic records.
+
+**c. Two points that stay as reported.** F2 for the amplification ratio (the effect taken as the ratio minus 1;
+the other reading is stated alongside) and the manipulation check for the text channels (the token difference
+with its CI, no threshold) stay as they are in the first report.
+
+**Expected impact.** None on the reported verdicts of H1 to H4. If a verdict differs between the frozen-code
+bootstrap and the stratified bootstrap, both are reported and the difference is stated.
+
+**Check.** After the change, `scripts/run_analysis.py` is run again and every table of the first run must be
+byte-identical.
