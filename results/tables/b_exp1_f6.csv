@@ -1,0 +1,7 @@
+analysis,model,n_human_framing,n_computer_framing,slope_human,slope_computer,ks_statistic,ks_p,f6
+pre-registered,Haiku 4.5,200,100,0.862558,0.78,0.085,0.711873,fail
+pre-registered,gpt-oss-20b,192,97,0.131696,0.095207,0.07442,0.834149,fail
+pre-registered,Qwen3-14B,200,100,0.0,0.0,0.0,1.0,fail
+D1 (b): blocks 0 and 1 only,Haiku 4.5,134,67,0.854565,0.776119,0.08209,0.918043,fail
+D1 (b): blocks 0 and 1 only,gpt-oss-20b,129,64,0.138981,0.066173,0.11531,0.560498,fail
+D1 (b): blocks 0 and 1 only,Qwen3-14B,134,67,0.0,0.0,0.0,1.0,fail

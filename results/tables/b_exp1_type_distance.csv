@@ -1,0 +1,9 @@
+analysis,model,cell,n,n_human,tvd,ci_lo,ci_hi,human_shares
+pre-registered,Haiku 4.5,sm_computer,100,71,0.230704,0.150236,0.371137,conditional_cooperator 0.549; free_rider 0.225; hump_shaped 0.127; other 0.099
+pre-registered,Haiku 4.5,sm_human,200,71,0.315704,0.197113,0.44338,conditional_cooperator 0.549; free_rider 0.225; hump_shaped 0.127; other 0.099
+pre-registered,gpt-oss-20b,sm_computer,97,71,0.531726,0.407725,0.658487,conditional_cooperator 0.549; free_rider 0.225; hump_shaped 0.127; other 0.099
+pre-registered,gpt-oss-20b,sm_human,192,71,0.457306,0.334786,0.576731,conditional_cooperator 0.549; free_rider 0.225; hump_shaped 0.127; other 0.099
+pre-registered,Qwen3-14B,sm_computer,100,71,0.774648,0.676056,0.873239,conditional_cooperator 0.549; free_rider 0.225; hump_shaped 0.127; other 0.099
+pre-registered,Qwen3-14B,sm_human,200,71,0.774648,0.676056,0.859155,conditional_cooperator 0.549; free_rider 0.225; hump_shaped 0.127; other 0.099
+D1 (a): without resumed units,Haiku 4.5,sm_computer,87,71,0.225352,0.154881,0.366197,conditional_cooperator 0.549; free_rider 0.225; hump_shaped 0.127; other 0.099
+D1 (a): without resumed units,Haiku 4.5,sm_human,152,71,0.312546,0.191415,0.435624,conditional_cooperator 0.549; free_rider 0.225; hump_shaped 0.127; other 0.099

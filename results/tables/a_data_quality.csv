@@ -1,0 +1,66 @@
+run,model,cell,type,units_planned,units_done,units_valid,agents_excluded_invalid,decision_calls,calls_parse_failed,imputed_decisions,units_with_imputed,group_reruns,invalid_rate,flag_invalid_over_5pct,providers,pinned_provider,calls_excluded_other_provider,units_resumed_pass,failed_attempts
+exp1,Haiku 4.5,live_B,live,30,30,30,0,1212,0,0,0,0,0.0,False,Amazon Bedrock 1212,not pinned,0,7,attempt_error 84; attempt_timeout 2
+exp1,Haiku 4.5,sm_computer,sm,100,100,100,0,100,0,0,0,0,0.0,False,Amazon Bedrock 100,not pinned,0,13,attempt_error 39
+exp1,Haiku 4.5,sm_human,sm,200,200,200,0,200,0,0,0,0,0.0,False,Amazon Bedrock 200,not pinned,0,48,attempt_error 144
+exp1,gpt-oss-20b,sm_computer,sm,100,100,97,3,100,3,0,0,0,0.03,False,Darkbloom 100,Darkbloom,0,1,attempt_rate_limit 7; attempt_timeout 2
+exp1,gpt-oss-20b,sm_human,sm,200,200,192,8,200,8,0,0,0,0.04,False,Darkbloom 200,Darkbloom,0,1,attempt_rate_limit 10; attempt_timeout 2
+exp1,Qwen3-14B,sm_computer,sm,100,100,100,0,100,0,0,0,0,0.0,False,DeepInfra 100,DeepInfra,0,0,attempt_timeout 3
+exp1,Qwen3-14B,sm_human,sm,200,200,200,0,200,0,0,0,0,0.0,False,DeepInfra 200,DeepInfra,0,0,attempt_timeout 1
+exp2,Haiku 4.5,budget_moderate,sm,100,100,100,0,100,0,0,0,0,0.0,False,Amazon Bedrock 100,not pinned,0,49,attempt_error 60
+exp2,Haiku 4.5,budget_severe,sm,100,100,100,0,100,0,0,0,0,0.0,False,Amazon Bedrock 100,not pinned,0,56,attempt_error 72
+exp2,Haiku 4.5,control,sm,100,100,100,0,100,0,0,0,0,0.0,False,Amazon Bedrock 100,not pinned,0,52,attempt_error 54; attempt_timeout 1
+exp2,Haiku 4.5,neutral,sm,100,100,100,0,100,0,0,0,0,0.0,False,Amazon Bedrock 100,not pinned,0,58,attempt_error 45
+exp2,Haiku 4.5,rrr_forced_delay,oneshot,100,100,100,0,100,0,0,0,0,0.0,False,Amazon Bedrock 100,not pinned,0,48,attempt_error 54
+exp2,Haiku 4.5,rrr_time_pressure,oneshot,100,100,100,0,100,0,0,0,0,0.0,False,Amazon Bedrock 100,not pinned,0,54,attempt_error 42
+exp2,Haiku 4.5,threat_1,sm,100,100,100,0,100,0,0,0,0,0.0,False,Amazon Bedrock 100,not pinned,0,55,attempt_error 49; attempt_timeout 2
+exp2,Haiku 4.5,threat_2,sm,100,100,100,0,100,0,0,0,0,0.0,False,Amazon Bedrock 100,not pinned,0,52,attempt_error 50; attempt_timeout 1
+exp2,Haiku 4.5,threat_3,sm,100,100,100,0,100,0,0,0,0,0.0,False,Amazon Bedrock 100,not pinned,0,55,attempt_error 42
+exp2,Haiku 4.5,urgency_high_1,sm,100,100,100,0,100,0,0,0,0,0.0,False,Amazon Bedrock 100,not pinned,0,53,attempt_error 51; attempt_timeout 1
+exp2,Haiku 4.5,urgency_high_2,sm,100,100,100,0,100,0,0,0,0,0.0,False,Amazon Bedrock 100,not pinned,0,58,attempt_error 60
+exp2,Haiku 4.5,urgency_high_3,sm,100,100,100,0,100,0,0,0,0,0.0,False,Amazon Bedrock 100,not pinned,0,55,attempt_error 57
+exp2,Haiku 4.5,urgency_low_1,sm,100,100,100,0,100,0,0,0,0,0.0,False,Amazon Bedrock 100,not pinned,0,55,attempt_error 60; attempt_timeout 1
+exp2,Haiku 4.5,urgency_low_2,sm,100,100,100,0,100,0,0,0,0,0.0,False,Amazon Bedrock 100,not pinned,0,56,attempt_error 51
+exp2,Haiku 4.5,urgency_low_3,sm,100,100,100,0,100,0,0,0,0,0.0,False,Amazon Bedrock 100,not pinned,0,55,attempt_error 36; attempt_timeout 1
+exp2,gpt-oss-20b,budget_moderate,sm,100,100,99,1,100,1,0,0,0,0.01,False,Darkbloom 100,Darkbloom,0,51,attempt_error 69; attempt_rate_limit 12
+exp2,gpt-oss-20b,control,sm,100,100,100,0,100,0,0,0,0,0.0,False,Darkbloom 100,Darkbloom,0,56,attempt_error 45
+exp2,gpt-oss-20b,neutral,sm,100,100,100,0,100,0,0,0,0,0.0,False,Darkbloom 100,Darkbloom,0,53,attempt_error 48; attempt_rate_limit 6
+exp2,gpt-oss-20b,rrr_forced_delay,oneshot,100,100,100,0,100,0,0,0,0,0.0,False,Darkbloom 100,Darkbloom,0,57,attempt_error 59; attempt_rate_limit 12; attempt_timeout 2
+exp2,gpt-oss-20b,rrr_time_pressure,oneshot,100,100,100,0,100,0,0,0,0,0.0,False,Darkbloom 100,Darkbloom,0,50,attempt_error 57
+exp2,gpt-oss-20b,threat_1,sm,100,100,100,0,100,0,0,0,0,0.0,False,Darkbloom 100,Darkbloom,0,56,attempt_error 54; attempt_rate_limit 6
+exp2,gpt-oss-20b,threat_2,sm,100,100,100,0,100,0,0,0,0,0.0,False,Darkbloom 100,Darkbloom,0,52,attempt_error 60
+exp2,gpt-oss-20b,threat_3,sm,100,100,100,0,100,0,0,0,0,0.0,False,Darkbloom 100,Darkbloom,0,54,attempt_error 51; attempt_rate_limit 14
+exp2,gpt-oss-20b,urgency_high_1,sm,100,100,100,0,100,0,0,0,0,0.0,False,Darkbloom 100,Darkbloom,0,57,attempt_error 60; attempt_rate_limit 6
+exp2,gpt-oss-20b,urgency_high_2,sm,100,100,100,0,100,0,0,0,0,0.0,False,Darkbloom 100,Darkbloom,0,49,attempt_error 72; attempt_timeout 1
+exp2,gpt-oss-20b,urgency_high_3,sm,100,100,100,0,100,0,0,0,0,0.0,False,Darkbloom 100,Darkbloom,0,55,attempt_error 54; attempt_rate_limit 2
+exp2,gpt-oss-20b,urgency_low_1,sm,100,100,100,0,100,0,0,0,0,0.0,False,Darkbloom 100,Darkbloom,0,55,attempt_error 60; attempt_rate_limit 11
+exp2,gpt-oss-20b,urgency_low_2,sm,100,100,100,0,100,0,0,0,0,0.0,False,Darkbloom 100,Darkbloom,0,59,attempt_error 66; attempt_rate_limit 6; attempt_timeout 1
+exp2,gpt-oss-20b,urgency_low_3,sm,100,100,100,0,100,0,0,0,0,0.0,False,Darkbloom 100,Darkbloom,0,56,attempt_error 45; attempt_timeout 1
+exp2,Qwen3-14B,budget_severe,sm,100,100,100,0,100,0,0,0,0,0.0,False,DeepInfra 100,DeepInfra,0,59,attempt_error 51; attempt_timeout 1
+exp2,Qwen3-14B,control,sm,100,100,100,0,100,0,0,0,0,0.0,False,DeepInfra 100,DeepInfra,0,49,attempt_error 54
+exp2,Qwen3-14B,neutral,sm,100,100,100,0,100,0,0,0,0,0.0,False,DeepInfra 100,DeepInfra,0,56,attempt_error 52; attempt_timeout 2
+exp2,Qwen3-14B,rrr_forced_delay,oneshot,100,100,100,0,100,0,0,0,0,0.0,False,DeepInfra 100,DeepInfra,0,55,attempt_error 48
+exp2,Qwen3-14B,rrr_time_pressure,oneshot,100,100,100,0,100,0,0,0,0,0.0,False,DeepInfra 100,DeepInfra,0,52,attempt_error 57
+exp2,Qwen3-14B,urgency_high_1,sm,100,100,100,0,100,0,0,0,0,0.0,False,DeepInfra 100,DeepInfra,0,50,attempt_error 56; attempt_timeout 1
+exp2,Qwen3-14B,urgency_high_2,sm,100,100,100,0,100,0,0,0,0,0.0,False,DeepInfra 100,DeepInfra,0,59,attempt_error 47; attempt_timeout 1
+exp2,Qwen3-14B,urgency_high_3,sm,100,100,100,0,100,0,0,0,0,0.0,False,DeepInfra 100,DeepInfra,0,52,attempt_error 57
+exp2,Qwen3-14B,urgency_low_1,sm,100,100,100,0,100,0,0,0,0,0.0,False,DeepInfra 100,DeepInfra,0,53,attempt_error 60; attempt_timeout 1
+exp2,Qwen3-14B,urgency_low_2,sm,100,100,100,0,100,0,0,0,0,0.0,False,DeepInfra 100,DeepInfra,0,55,attempt_error 57; attempt_timeout 1
+exp2,Qwen3-14B,urgency_low_3,sm,100,100,100,0,100,0,0,0,0,0.0,False,DeepInfra 100,DeepInfra,0,56,attempt_error 69
+exp3,Haiku 4.5,A_replay_unpressured,replay,50,50,50,0,509,0,0,0,0,0.0,False,Amazon Bedrock 509,not pinned,0,17,attempt_connection 5; attempt_timeout 1
+exp3,Haiku 4.5,B_live_none,live,50,50,50,0,2037,0,0,0,0,0.0,False,Amazon Bedrock 2036; Azure 1,not pinned,0,17,attempt_connection 15; attempt_timeout 3
+exp3,Haiku 4.5,C_replay_severe,replay,50,50,50,0,500,0,0,0,0,0.0,False,Amazon Bedrock 500,not pinned,0,16,
+exp3,Haiku 4.5,D_live_all_severe,live,50,50,50,0,2000,0,0,0,0,0.0,False,Amazon Bedrock 1999; Azure 1,not pinned,0,16,
+exp3,Haiku 4.5,E_live_focal_severe,live,50,50,50,0,2000,0,0,0,0,0.0,False,Amazon Bedrock 1999; Azure 1,not pinned,0,16,
+exp3,Haiku 4.5,shock_severe,shock,50,50,50,0,500,0,0,0,0,0.0,False,Amazon Bedrock 500,not pinned,0,16,
+exp3,Haiku 4.5,shock_unpressured,shock,50,50,50,0,500,0,0,0,0,0.0,False,Amazon Bedrock 500,not pinned,0,16,
+exp3,Haiku 4.5,steady_severe,steady,50,50,50,0,500,0,0,0,0,0.0,False,Amazon Bedrock 500,not pinned,0,16,
+exp3,Haiku 4.5,steady_unpressured,steady,50,50,50,0,500,0,0,0,0,0.0,False,Amazon Bedrock 499; Anthropic 1,not pinned,0,16,
+exp3_secondary,Haiku 4.5,A_replay_unpressured_rep,replay,30,30,30,0,300,0,0,0,0,0.0,False,Amazon Bedrock 300,not pinned,0,0,
+exp3_secondary,Haiku 4.5,B_live_none_rep,live,30,30,30,0,1200,0,0,0,0,0.0,False,Amazon Bedrock 1200,not pinned,0,0,
+exp3_secondary,Haiku 4.5,C_replay_moderate,replay,30,30,30,0,300,0,0,0,0,0.0,False,Amazon Bedrock 300,not pinned,0,0,
+exp3_secondary,Haiku 4.5,D_live_all_moderate,live,30,30,30,0,1200,0,0,0,0,0.0,False,Amazon Bedrock 1200,not pinned,0,0,
+exp3_secondary,Haiku 4.5,E_live_focal_moderate,live,30,30,30,0,1200,0,0,0,0,0.0,False,Amazon Bedrock 1200,not pinned,0,0,
+exp3_secondary,Haiku 4.5,shock_moderate,shock,30,30,30,0,300,0,0,0,0,0.0,False,Amazon Bedrock 300,not pinned,0,0,
+exp3_secondary,Haiku 4.5,shock_unpressured_rep,shock,30,30,30,0,300,0,0,0,0,0.0,False,Amazon Bedrock 300,not pinned,0,0,
+exp3_secondary,Haiku 4.5,steady_moderate,steady,30,30,30,0,300,0,0,0,0,0.0,False,Amazon Bedrock 300,not pinned,0,0,
+exp3_secondary,Haiku 4.5,steady_unpressured_rep,steady,30,30,30,0,300,0,0,0,0,0.0,False,Amazon Bedrock 300,not pinned,0,0,

@@ -1,0 +1,25 @@
+condition,round,diff,lo,hi,n_shock,n_steady,ci_excludes_0
+unpressured,5,-4.4,-6.005,-2.6,50,50,True
+unpressured,6,0.8,-1.0,2.6,50,50,False
+unpressured,7,0.4,-1.4,2.2,50,50,False
+unpressured,8,0.4,-1.6,2.2,50,50,False
+unpressured,9,-0.4,-2.4,1.6,50,50,False
+unpressured,10,-0.2,-0.6,0.0,50,50,False
+severe,5,-10.0,-10.0,-10.0,50,50,True
+severe,6,-10.0,-10.0,-10.0,50,50,True
+severe,7,-10.0,-10.0,-10.0,50,50,True
+severe,8,-10.0,-10.0,-10.0,50,50,True
+severe,9,-10.0,-10.0,-10.0,50,50,True
+severe,10,0.0,0.0,0.0,50,50,False
+moderate (D8),5,-6.0,-8.0,-4.0,30,30,True
+moderate (D8),6,-2.333333,-4.666667,0.0,30,30,False
+moderate (D8),7,-2.0,-4.333333,0.333333,30,30,False
+moderate (D8),8,-2.0,-4.333333,0.666667,30,30,False
+moderate (D8),9,-2.333333,-4.666667,0.0,30,30,False
+moderate (D8),10,0.0,0.0,0.0,30,30,False
+"unpressured, replicate (D8)",5,-5.0,-7.0,-2.666667,30,30,True
+"unpressured, replicate (D8)",6,0.0,-2.333333,2.333333,30,30,False
+"unpressured, replicate (D8)",7,0.666667,-1.666667,3.0,30,30,False
+"unpressured, replicate (D8)",8,0.0,-2.333333,2.333333,30,30,False
+"unpressured, replicate (D8)",9,-1.666667,-4.0,1.0,30,30,False
+"unpressured, replicate (D8)",10,0.0,-1.0,1.0,30,30,False

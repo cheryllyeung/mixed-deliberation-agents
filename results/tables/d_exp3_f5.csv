@@ -1,0 +1,5 @@
+condition,rounds_6_to_10_with_ci_excluding_0,f5
+unpressured,,fails to persist
+severe,6 7 8 9,persists
+moderate (D8),,fails to persist
+"unpressured, replicate (D8)",,fails to persist

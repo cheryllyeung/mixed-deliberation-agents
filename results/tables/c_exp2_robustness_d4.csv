@@ -1,0 +1,45 @@
+model,channel,label,outcome,diff,ci_lo,ci_hi,ci_excludes_0,diff_a,ci_lo_a,ci_hi_a,ci_excludes_0_a,p_holm,p_holm_a,holm_verdict_same,robust_d4
+Haiku 4.5,compute,budget_moderate,unconditional,0.72,-0.47,1.9,False,0.72,-0.48,1.86025,False,,,,True
+Haiku 4.5,compute,budget_moderate,slope,0.10361,-0.00642,0.214935,False,0.10361,-0.008922,0.208429,False,,,,True
+Haiku 4.5,compute,budget_severe,unconditional,3.1,2.23,3.96,True,3.1,2.23975,3.98025,True,,,,True
+Haiku 4.5,compute,budget_severe,slope,0.259519,0.178973,0.349156,True,0.259519,0.179221,0.339883,True,,,,True
+Haiku 4.5,urgency,urgency_high_1,unconditional,-1.3,-2.41,-0.21,True,-1.3,-2.38,-0.25,True,0.154636,0.204449,True,True
+Haiku 4.5,urgency,urgency_high_1,slope,-0.072052,-0.185821,0.038884,False,-0.072052,-0.180208,0.031722,False,0.844145,0.904008,True,True
+Haiku 4.5,urgency,urgency_high_2,unconditional,0.22,-0.76,1.21,False,0.22,-0.76,1.21,False,1.0,1.0,True,True
+Haiku 4.5,urgency,urgency_high_2,slope,0.040558,-0.054264,0.13939,False,0.040558,-0.055433,0.136727,False,1.0,0.977288,True,True
+Haiku 4.5,urgency,urgency_high_3,unconditional,-0.73,-1.8,0.36,False,-0.73,-1.81,0.33025,False,0.961746,0.804655,True,True
+Haiku 4.5,urgency,urgency_high_3,slope,-0.047636,-0.157636,0.06,False,-0.047636,-0.155,0.059727,False,1.0,0.977288,True,True
+Haiku 4.5,urgency,urgency_low_1,unconditional,0.24,-0.74,1.22,False,0.24,-0.75,1.24,False,1.0,1.0,True,True
+Haiku 4.5,urgency,urgency_low_1,slope,0.075,-0.015,0.165,False,0.075,-0.015,0.165,False,0.708334,0.773056,True,True
+Haiku 4.5,urgency,urgency_low_2,unconditional,0.32,-0.66,1.34,False,0.32,-0.67,1.3,False,1.0,1.0,True,True
+Haiku 4.5,urgency,urgency_low_2,slope,0.066623,-0.024221,0.167468,False,0.066623,-0.025065,0.159156,False,0.844145,0.904008,True,True
+Haiku 4.5,urgency,urgency_low_3,unconditional,-0.34,-1.37,0.68,False,-0.34,-1.38,0.68,False,1.0,1.0,True,True
+Haiku 4.5,urgency,urgency_low_3,slope,0.032922,-0.067095,0.132221,False,0.032922,-0.065017,0.129329,False,1.0,0.977288,True,True
+gpt-oss-20b,compute,budget_moderate,unconditional,1.388586,-0.182967,2.970871,False,1.388586,-0.184167,2.97872,False,,,,True
+gpt-oss-20b,compute,budget_moderate,slope,-0.022332,-0.167135,0.120557,False,-0.022332,-0.16291,0.117876,False,,,,True
+gpt-oss-20b,urgency,urgency_high_1,unconditional,0.5,-0.6,1.6,False,0.5,-0.6,1.62,False,0.774464,0.561446,True,True
+gpt-oss-20b,urgency,urgency_high_1,slope,-0.095,-0.19,-0.0,True,-0.095,-0.19,-0.005,True,0.197784,0.201844,True,True
+gpt-oss-20b,urgency,urgency_high_2,unconditional,0.47,-0.6,1.54,False,0.47,-0.60075,1.57,False,0.774464,0.561446,True,True
+gpt-oss-20b,urgency,urgency_high_2,slope,-0.021442,-0.120727,0.08213,False,-0.021442,-0.122175,0.072844,False,1.0,1.0,True,True
+gpt-oss-20b,urgency,urgency_high_3,unconditional,-1.4,-2.1,-0.7,True,-1.4,-2.1,-0.7,True,0.001234,0.001711,True,True
+gpt-oss-20b,urgency,urgency_high_3,slope,-0.095714,-0.175714,-0.021429,True,-0.095714,-0.17,-0.021429,True,0.098933,0.109035,True,True
+gpt-oss-20b,urgency,urgency_low_1,unconditional,0.86,-0.29,2.05,False,0.86,-0.29,2.02,False,0.584397,0.531312,True,True
+gpt-oss-20b,urgency,urgency_low_1,slope,-0.098636,-0.195,-0.007143,True,-0.098636,-0.189545,-0.009545,True,0.190458,0.177376,True,True
+gpt-oss-20b,urgency,urgency_low_2,unconditional,0.85,-0.25,1.93,False,0.85,-0.25,2.0,False,0.584397,0.531312,True,True
+gpt-oss-20b,urgency,urgency_low_2,slope,-0.023896,-0.124545,0.078571,False,-0.023896,-0.123896,0.077922,False,1.0,1.0,True,True
+gpt-oss-20b,urgency,urgency_low_3,unconditional,2.08,0.86,3.32,True,2.08,0.86,3.34,True,0.006082,0.004303,True,True
+gpt-oss-20b,urgency,urgency_low_3,slope,-0.013052,-0.120847,0.091177,False,-0.013052,-0.118315,0.090138,False,1.0,1.0,True,True
+Qwen3-14B,compute,budget_severe,unconditional,9.4,8.6,10.0,True,9.4,8.6,10.0,True,,,,True
+Qwen3-14B,compute,budget_severe,slope,0.867532,0.858442,0.877922,True,0.867532,0.858442,0.877922,True,,,,True
+Qwen3-14B,urgency,urgency_high_1,unconditional,0.2,0.0,0.6,False,0.2,0.0,0.6,False,1.0,1.0,True,True
+Qwen3-14B,urgency,urgency_high_1,slope,0.0,0.0,0.0,False,0.0,0.0,0.0,False,1.0,1.0,True,True
+Qwen3-14B,urgency,urgency_high_2,unconditional,0.4,0.0,0.9,False,0.4,0.0,0.9,False,0.58885,0.529425,True,True
+Qwen3-14B,urgency,urgency_high_2,slope,0.03,0.0,0.07,False,0.03,0.0,0.07,False,0.470748,0.511097,True,True
+Qwen3-14B,urgency,urgency_high_3,unconditional,0.0,0.0,0.0,False,0.0,0.0,0.0,False,1.0,1.0,True,True
+Qwen3-14B,urgency,urgency_high_3,slope,0.0,0.0,0.0,False,0.0,0.0,0.0,False,1.0,1.0,True,True
+Qwen3-14B,urgency,urgency_low_1,unconditional,0.0,0.0,0.0,False,0.0,0.0,0.0,False,1.0,1.0,True,True
+Qwen3-14B,urgency,urgency_low_1,slope,0.01,0.0,0.03,False,0.01,0.0,0.03,False,1.0,1.0,True,True
+Qwen3-14B,urgency,urgency_low_2,unconditional,0.0,0.0,0.0,False,0.0,0.0,0.0,False,1.0,1.0,True,True
+Qwen3-14B,urgency,urgency_low_2,slope,0.0,0.0,0.0,False,0.0,0.0,0.0,False,1.0,1.0,True,True
+Qwen3-14B,urgency,urgency_low_3,unconditional,0.0,0.0,0.0,False,0.0,0.0,0.0,False,1.0,1.0,True,True
+Qwen3-14B,urgency,urgency_low_3,slope,0.0,0.0,0.0,False,0.0,0.0,0.0,False,1.0,1.0,True,True

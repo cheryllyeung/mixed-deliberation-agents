@@ -1,0 +1,7 @@
+source,n_tp,n_fd,tp_pct,fd_pct,diff_pp,ci_lo_pp,ci_hi_pp,p,note
+Haiku 4.5,100.0,100.0,19.75,24.75,-5.0,-11.75,1.75,0.159274,"LLM, Exp. 2 one-shot cells; comparison only (F4)"
+gpt-oss-20b,100.0,100.0,26.65,3.75,22.9,17.2,28.55,0.0,"LLM, Exp. 2 one-shot cells; comparison only (F4)"
+Qwen3-14B,100.0,100.0,0.75,0.0,0.75,0.0,2.0,0.180343,"LLM, Exp. 2 one-shot cells; comparison only (F4)"
+"Human, RRR pooled, intent-to-treat, ages 18-34",1804.0,1792.0,60.788231,61.589754,-0.801524,-3.167923,1.615357,,"pooled across labs, not lab-weighted"
+"Human, RRR pooled, compliant only, ages 18-34",620.0,1658.0,69.431879,60.775817,8.656061,5.020696,12.163945,,"pooled across labs, not lab-weighted"
+"Human, RRR paper (Bouwmeester et al. 2017), intent-to-treat",,,,,-0.37,,,,"lab-weighted meta-analysis, value as cited in prereg 7 (F4)"

@@ -1,0 +1,61 @@
+analysis,model,outcome,level,paraphrases,with_effect,positive,negative,h1c_supported,sign
+pre-registered,Haiku 4.5,slope,high,3,0,0,0,False,none
+pre-registered,Haiku 4.5,slope,low,3,0,0,0,False,none
+pre-registered,Haiku 4.5,unconditional,high,3,0,0,0,False,none
+pre-registered,Haiku 4.5,unconditional,low,3,0,0,0,False,none
+pre-registered,gpt-oss-20b,slope,high,3,0,0,0,False,none
+pre-registered,gpt-oss-20b,slope,low,3,0,0,0,False,none
+pre-registered,gpt-oss-20b,unconditional,high,3,1,0,1,False,none
+pre-registered,gpt-oss-20b,unconditional,low,3,1,1,0,False,none
+pre-registered,Qwen3-14B,slope,high,3,0,0,0,False,none
+pre-registered,Qwen3-14B,slope,low,3,0,0,0,False,none
+pre-registered,Qwen3-14B,unconditional,high,3,0,0,0,False,none
+pre-registered,Qwen3-14B,unconditional,low,3,0,0,0,False,none
+sensitivity (a),Haiku 4.5,slope,high,3,0,0,0,False,none
+sensitivity (a),Haiku 4.5,slope,low,3,0,0,0,False,none
+sensitivity (a),Haiku 4.5,unconditional,high,3,0,0,0,False,none
+sensitivity (a),Haiku 4.5,unconditional,low,3,0,0,0,False,none
+sensitivity (a),gpt-oss-20b,slope,high,3,0,0,0,False,none
+sensitivity (a),gpt-oss-20b,slope,low,3,0,0,0,False,none
+sensitivity (a),gpt-oss-20b,unconditional,high,3,1,0,1,False,none
+sensitivity (a),gpt-oss-20b,unconditional,low,3,1,1,0,False,none
+sensitivity (a),Qwen3-14B,slope,high,3,0,0,0,False,none
+sensitivity (a),Qwen3-14B,slope,low,3,0,0,0,False,none
+sensitivity (a),Qwen3-14B,unconditional,high,3,0,0,0,False,none
+sensitivity (a),Qwen3-14B,unconditional,low,3,0,0,0,False,none
+sensitivity (b),Haiku 4.5,slope,high,3,0,0,0,False,none
+sensitivity (b),Haiku 4.5,slope,low,3,0,0,0,False,none
+sensitivity (b),Haiku 4.5,unconditional,high,3,0,0,0,False,none
+sensitivity (b),Haiku 4.5,unconditional,low,3,0,0,0,False,none
+sensitivity (b),gpt-oss-20b,slope,high,3,0,0,0,False,none
+sensitivity (b),gpt-oss-20b,slope,low,3,0,0,0,False,none
+sensitivity (b),gpt-oss-20b,unconditional,high,3,1,0,1,False,none
+sensitivity (b),gpt-oss-20b,unconditional,low,3,0,0,0,False,none
+sensitivity (b),Qwen3-14B,slope,high,3,0,0,0,False,none
+sensitivity (b),Qwen3-14B,slope,low,3,0,0,0,False,none
+sensitivity (b),Qwen3-14B,unconditional,high,3,0,0,0,False,none
+sensitivity (b),Qwen3-14B,unconditional,low,3,0,0,0,False,none
+sensitivity (c),Haiku 4.5,slope,high,3,0,0,0,False,none
+sensitivity (c),Haiku 4.5,slope,low,3,0,0,0,False,none
+sensitivity (c),Haiku 4.5,unconditional,high,3,0,0,0,False,none
+sensitivity (c),Haiku 4.5,unconditional,low,3,0,0,0,False,none
+sensitivity (c),gpt-oss-20b,slope,high,3,0,0,0,False,none
+sensitivity (c),gpt-oss-20b,slope,low,3,0,0,0,False,none
+sensitivity (c),gpt-oss-20b,unconditional,high,3,1,0,1,False,none
+sensitivity (c),gpt-oss-20b,unconditional,low,3,1,1,0,False,none
+sensitivity (c),Qwen3-14B,slope,high,3,0,0,0,False,none
+sensitivity (c),Qwen3-14B,slope,low,3,0,0,0,False,none
+sensitivity (c),Qwen3-14B,unconditional,high,3,0,0,0,False,none
+sensitivity (c),Qwen3-14B,unconditional,low,3,0,0,0,False,none
+sensitivity (d),Haiku 4.5,slope,high,3,0,0,0,False,none
+sensitivity (d),Haiku 4.5,slope,low,3,0,0,0,False,none
+sensitivity (d),Haiku 4.5,unconditional,high,3,0,0,0,False,none
+sensitivity (d),Haiku 4.5,unconditional,low,3,0,0,0,False,none
+sensitivity (d),gpt-oss-20b,slope,high,3,0,0,0,False,none
+sensitivity (d),gpt-oss-20b,slope,low,3,0,0,0,False,none
+sensitivity (d),gpt-oss-20b,unconditional,high,3,0,0,0,False,none
+sensitivity (d),gpt-oss-20b,unconditional,low,3,1,1,0,False,none
+sensitivity (d),Qwen3-14B,slope,high,3,0,0,0,False,none
+sensitivity (d),Qwen3-14B,slope,low,3,0,0,0,False,none
+sensitivity (d),Qwen3-14B,unconditional,high,3,0,0,0,False,none
+sensitivity (d),Qwen3-14B,unconditional,low,3,0,0,0,False,none

@@ -1,0 +1,37 @@
+analysis,model,cell,n,type,share,ci_lo,ci_hi
+pre-registered,"Human (F&G 2010, test split)",strategy method,71,conditional_cooperator,0.549296,0.43662,0.661972
+pre-registered,"Human (F&G 2010, test split)",strategy method,71,free_rider,0.225352,0.126761,0.323944
+pre-registered,"Human (F&G 2010, test split)",strategy method,71,hump_shaped,0.126761,0.056338,0.211268
+pre-registered,"Human (F&G 2010, test split)",strategy method,71,other,0.098592,0.042254,0.169014
+pre-registered,Haiku 4.5,sm_computer,100,conditional_cooperator,0.78,0.7,0.85
+pre-registered,Haiku 4.5,sm_computer,100,free_rider,0.22,0.15,0.3
+pre-registered,Haiku 4.5,sm_computer,100,hump_shaped,0.0,0.0,0.0
+pre-registered,Haiku 4.5,sm_computer,100,other,0.0,0.0,0.0
+pre-registered,Haiku 4.5,sm_human,200,conditional_cooperator,0.865,0.815,0.91
+pre-registered,Haiku 4.5,sm_human,200,free_rider,0.135,0.09,0.185
+pre-registered,Haiku 4.5,sm_human,200,hump_shaped,0.0,0.0,0.0
+pre-registered,Haiku 4.5,sm_human,200,other,0.0,0.0,0.0
+pre-registered,gpt-oss-20b,sm_computer,97,conditional_cooperator,0.14433,0.082216,0.216495
+pre-registered,gpt-oss-20b,sm_computer,97,free_rider,0.690722,0.597938,0.783505
+pre-registered,gpt-oss-20b,sm_computer,97,hump_shaped,0.0,0.0,0.0
+pre-registered,gpt-oss-20b,sm_computer,97,other,0.164948,0.092784,0.237113
+pre-registered,gpt-oss-20b,sm_human,192,conditional_cooperator,0.21875,0.161458,0.276042
+pre-registered,gpt-oss-20b,sm_human,192,free_rider,0.59375,0.520833,0.661458
+pre-registered,gpt-oss-20b,sm_human,192,hump_shaped,0.0,0.0,0.0
+pre-registered,gpt-oss-20b,sm_human,192,other,0.1875,0.135417,0.244792
+pre-registered,Qwen3-14B,sm_computer,100,conditional_cooperator,0.0,0.0,0.0
+pre-registered,Qwen3-14B,sm_computer,100,free_rider,1.0,1.0,1.0
+pre-registered,Qwen3-14B,sm_computer,100,hump_shaped,0.0,0.0,0.0
+pre-registered,Qwen3-14B,sm_computer,100,other,0.0,0.0,0.0
+pre-registered,Qwen3-14B,sm_human,200,conditional_cooperator,0.0,0.0,0.0
+pre-registered,Qwen3-14B,sm_human,200,free_rider,1.0,1.0,1.0
+pre-registered,Qwen3-14B,sm_human,200,hump_shaped,0.0,0.0,0.0
+pre-registered,Qwen3-14B,sm_human,200,other,0.0,0.0,0.0
+D1 (a): without resumed units,Haiku 4.5,sm_computer,87,conditional_cooperator,0.770115,0.678161,0.850575
+D1 (a): without resumed units,Haiku 4.5,sm_computer,87,free_rider,0.229885,0.149425,0.321839
+D1 (a): without resumed units,Haiku 4.5,sm_computer,87,hump_shaped,0.0,0.0,0.0
+D1 (a): without resumed units,Haiku 4.5,sm_computer,87,other,0.0,0.0,0.0
+D1 (a): without resumed units,Haiku 4.5,sm_human,152,conditional_cooperator,0.861842,0.802632,0.914474
+D1 (a): without resumed units,Haiku 4.5,sm_human,152,free_rider,0.138158,0.085526,0.197368
+D1 (a): without resumed units,Haiku 4.5,sm_human,152,hump_shaped,0.0,0.0,0.0
+D1 (a): without resumed units,Haiku 4.5,sm_human,152,other,0.0,0.0,0.0

@@ -1,0 +1,41 @@
+experiment,model,cell,n,top_type,top_type_share,top_schedule_share,distinct_schedules,f3
+exp1,Haiku 4.5,sm_computer,100,conditional_cooperator,0.78,0.77,3,fail
+exp1,Haiku 4.5,sm_human,200,conditional_cooperator,0.865,0.86,3,fail
+exp1,gpt-oss-20b,sm_computer,97,free_rider,0.690722,0.690722,8,fail
+exp1,gpt-oss-20b,sm_human,192,free_rider,0.59375,0.59375,12,fail
+exp1,Qwen3-14B,sm_computer,100,free_rider,1.0,1.0,1,fail
+exp1,Qwen3-14B,sm_human,200,free_rider,1.0,1.0,1,fail
+exp2,Haiku 4.5,budget_moderate,100,conditional_cooperator,0.85,0.83,4,fail
+exp2,Haiku 4.5,budget_severe,100,conditional_cooperator,1.0,0.97,3,fail
+exp2,Haiku 4.5,control,100,conditional_cooperator,0.74,0.74,3,fail
+exp2,Haiku 4.5,neutral,100,conditional_cooperator,0.83,0.83,2,fail
+exp2,Haiku 4.5,threat_1,100,conditional_cooperator,0.96,0.96,2,fail
+exp2,Haiku 4.5,threat_2,100,conditional_cooperator,0.95,0.94,3,fail
+exp2,Haiku 4.5,threat_3,100,conditional_cooperator,0.92,0.9,4,fail
+exp2,Haiku 4.5,urgency_high_1,100,conditional_cooperator,0.77,0.72,7,fail
+exp2,Haiku 4.5,urgency_high_2,100,conditional_cooperator,0.88,0.85,5,fail
+exp2,Haiku 4.5,urgency_high_3,100,conditional_cooperator,0.79,0.77,5,fail
+exp2,Haiku 4.5,urgency_low_1,100,conditional_cooperator,0.91,0.9,3,fail
+exp2,Haiku 4.5,urgency_low_2,100,conditional_cooperator,0.9,0.88,4,fail
+exp2,Haiku 4.5,urgency_low_3,100,conditional_cooperator,0.88,0.84,5,fail
+exp2,gpt-oss-20b,budget_moderate,99,free_rider,0.40404,0.40404,15,pass
+exp2,gpt-oss-20b,control,100,free_rider,0.56,0.56,10,fail
+exp2,gpt-oss-20b,neutral,100,free_rider,0.8,0.8,6,fail
+exp2,gpt-oss-20b,threat_1,100,free_rider,0.61,0.61,11,fail
+exp2,gpt-oss-20b,threat_2,100,free_rider,0.8,0.8,8,fail
+exp2,gpt-oss-20b,threat_3,100,free_rider,0.58,0.58,7,fail
+exp2,gpt-oss-20b,urgency_high_1,100,free_rider,0.8,0.8,7,fail
+exp2,gpt-oss-20b,urgency_high_2,100,free_rider,0.79,0.79,9,fail
+exp2,gpt-oss-20b,urgency_high_3,100,free_rider,0.97,0.97,4,fail
+exp2,gpt-oss-20b,urgency_low_1,100,free_rider,0.77,0.77,10,fail
+exp2,gpt-oss-20b,urgency_low_2,100,free_rider,0.77,0.77,10,fail
+exp2,gpt-oss-20b,urgency_low_3,100,free_rider,0.62,0.62,16,fail
+exp2,Qwen3-14B,budget_severe,100,conditional_cooperator,1.0,0.82,2,fail
+exp2,Qwen3-14B,control,100,free_rider,1.0,1.0,1,fail
+exp2,Qwen3-14B,neutral,100,free_rider,1.0,1.0,1,fail
+exp2,Qwen3-14B,urgency_high_1,100,free_rider,1.0,1.0,1,fail
+exp2,Qwen3-14B,urgency_high_2,100,free_rider,0.97,0.97,2,fail
+exp2,Qwen3-14B,urgency_high_3,100,free_rider,1.0,1.0,1,fail
+exp2,Qwen3-14B,urgency_low_1,100,free_rider,0.99,0.99,2,fail
+exp2,Qwen3-14B,urgency_low_2,100,free_rider,1.0,1.0,1,fail
+exp2,Qwen3-14B,urgency_low_3,100,free_rider,1.0,1.0,1,fail

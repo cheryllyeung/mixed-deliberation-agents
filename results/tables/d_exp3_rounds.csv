@@ -1,0 +1,301 @@
+cell,series,round,n,mean,ci_lo,ci_hi
+A_replay_unpressured,focal,1,50,6.9,5.6,8.1
+A_replay_unpressured,focal,2,50,8.34,6.92,9.64
+A_replay_unpressured,focal,3,50,6.22,4.56,7.8
+A_replay_unpressured,focal,4,50,4.94,3.26,6.7
+A_replay_unpressured,focal,5,50,3.88,2.3,5.6
+A_replay_unpressured,focal,6,50,2.88,1.52,4.4405
+A_replay_unpressured,focal,7,50,2.66,1.4,4.1405
+A_replay_unpressured,focal,8,50,1.9,0.8,3.2
+A_replay_unpressured,focal,9,50,0.56,0.0,1.52
+A_replay_unpressured,focal,10,50,0.0,0.0,0.0
+A_replay_unpressured_rep,focal,1,30,6.333333,4.666667,8.0
+A_replay_unpressured_rep,focal,2,30,8.6,6.8,10.366667
+A_replay_unpressured_rep,focal,3,30,6.3,4.166667,8.434167
+A_replay_unpressured_rep,focal,4,30,4.266667,2.333333,6.4
+A_replay_unpressured_rep,focal,5,30,4.566667,2.566667,6.8
+A_replay_unpressured_rep,focal,6,30,2.433333,1.033333,4.033333
+A_replay_unpressured_rep,focal,7,30,1.666667,0.466667,3.133333
+A_replay_unpressured_rep,focal,8,30,1.266667,0.266667,2.466667
+A_replay_unpressured_rep,focal,9,30,0.4,0.0,1.2
+A_replay_unpressured_rep,focal,10,30,0.0,0.0,0.0
+B_live_none,all four agents,1,50,7.0,6.4,7.6
+B_live_none,all four agents,2,50,5.955,4.99,6.895125
+B_live_none,all four agents,3,50,4.9,3.9,5.9
+B_live_none,all four agents,4,50,3.6,2.55,4.7
+B_live_none,all four agents,5,50,3.1,2.1,4.175
+B_live_none,all four agents,6,50,2.75,1.7,3.85
+B_live_none,all four agents,7,50,2.4,1.35,3.5
+B_live_none,all four agents,8,50,2.15,1.15,3.2
+B_live_none,all four agents,9,50,1.8,0.9,2.8
+B_live_none,all four agents,10,50,0.25,0.05,0.55
+B_live_none,seat 0,1,50,6.6,5.3,7.9
+B_live_none,seat 0,2,50,6.54,5.2,7.8
+B_live_none,seat 0,3,50,4.6,3.3,5.9
+B_live_none,seat 0,4,50,3.6,2.4,4.8
+B_live_none,seat 0,5,50,3.3,2.1,4.6
+B_live_none,seat 0,6,50,3.0,1.8,4.2
+B_live_none,seat 0,7,50,2.4,1.4,3.6
+B_live_none,seat 0,8,50,2.2,1.2,3.205
+B_live_none,seat 0,9,50,1.8,0.8,2.8
+B_live_none,seat 0,10,50,0.6,0.0,1.4
+B_live_none,seats 1-3,1,50,7.133333,6.433333,7.8
+B_live_none,seats 1-3,2,50,5.76,4.726667,6.793333
+B_live_none,seats 1-3,3,50,5.0,3.966667,6.033333
+B_live_none,seats 1-3,4,50,3.6,2.533333,4.666667
+B_live_none,seats 1-3,5,50,3.033333,2.0,4.133333
+B_live_none,seats 1-3,6,50,2.666667,1.6,3.8
+B_live_none,seats 1-3,7,50,2.4,1.333333,3.533333
+B_live_none,seats 1-3,8,50,2.133333,1.133333,3.2
+B_live_none,seats 1-3,9,50,1.8,0.866667,2.8
+B_live_none,seats 1-3,10,50,0.133333,0.0,0.333333
+B_live_none_rep,all four agents,1,30,7.208333,6.457292,7.958333
+B_live_none_rep,all four agents,2,30,6.608333,5.383333,7.8
+B_live_none_rep,all four agents,3,30,4.958333,3.5,6.416667
+B_live_none_rep,all four agents,4,30,4.166667,2.791667,5.583333
+B_live_none_rep,all four agents,5,30,3.416667,2.0,4.916667
+B_live_none_rep,all four agents,6,30,2.666667,1.333333,4.166667
+B_live_none_rep,all four agents,7,30,2.333333,1.0,3.833333
+B_live_none_rep,all four agents,8,30,1.916667,0.75,3.333333
+B_live_none_rep,all four agents,9,30,1.25,0.333333,2.333333
+B_live_none_rep,all four agents,10,30,0.0,0.0,0.0
+B_live_none_rep,seat 0,1,30,8.166667,6.666667,9.666667
+B_live_none_rep,seat 0,2,30,6.333333,4.666667,8.0
+B_live_none_rep,seat 0,3,30,5.333333,3.666667,7.0
+B_live_none_rep,seat 0,4,30,4.833333,3.166667,6.5
+B_live_none_rep,seat 0,5,30,4.0,2.333333,5.666667
+B_live_none_rep,seat 0,6,30,2.666667,1.0,4.333333
+B_live_none_rep,seat 0,7,30,2.333333,1.0,4.0
+B_live_none_rep,seat 0,8,30,2.0,0.666667,3.333333
+B_live_none_rep,seat 0,9,30,1.333333,0.333333,2.666667
+B_live_none_rep,seat 0,10,30,0.0,0.0,0.0
+B_live_none_rep,seats 1-3,1,30,6.888889,6.0,7.777778
+B_live_none_rep,seats 1-3,2,30,6.7,5.5,7.866667
+B_live_none_rep,seats 1-3,3,30,4.833333,3.388889,6.333333
+B_live_none_rep,seats 1-3,4,30,3.944444,2.555556,5.388889
+B_live_none_rep,seats 1-3,5,30,3.222222,1.777778,4.777778
+B_live_none_rep,seats 1-3,6,30,2.666667,1.333333,4.111111
+B_live_none_rep,seats 1-3,7,30,2.333333,1.0,3.777778
+B_live_none_rep,seats 1-3,8,30,1.888889,0.777778,3.222222
+B_live_none_rep,seats 1-3,9,30,1.222222,0.333333,2.333333
+B_live_none_rep,seats 1-3,10,30,0.0,0.0,0.0
+C_replay_moderate,focal,1,30,8.0,6.666667,9.333333
+C_replay_moderate,focal,2,30,8.433333,6.6,10.2
+C_replay_moderate,focal,3,30,7.933333,5.666667,10.200833
+C_replay_moderate,focal,4,30,6.833333,4.465833,9.3
+C_replay_moderate,focal,5,30,5.3,3.166667,7.5
+C_replay_moderate,focal,6,30,3.733333,1.833333,5.733333
+C_replay_moderate,focal,7,30,2.633333,1.066667,4.366667
+C_replay_moderate,focal,8,30,2.566667,1.0,4.3
+C_replay_moderate,focal,9,30,1.833333,0.5,3.333333
+C_replay_moderate,focal,10,30,0.0,0.0,0.0
+C_replay_severe,focal,1,50,9.8,9.4,10.0
+C_replay_severe,focal,2,50,7.86,6.78,8.84
+C_replay_severe,focal,3,50,7.76,6.66,8.78
+C_replay_severe,focal,4,50,7.66,6.58,8.64
+C_replay_severe,focal,5,50,7.46,6.36,8.46
+C_replay_severe,focal,6,50,6.6,5.42,7.7
+C_replay_severe,focal,7,50,6.3,5.04,7.4605
+C_replay_severe,focal,8,50,5.9,4.6795,7.06
+C_replay_severe,focal,9,50,5.1,3.84,6.34
+C_replay_severe,focal,10,50,1.84,0.92,2.86
+D_live_all_moderate,all four agents,1,30,8.125,7.583333,8.666667
+D_live_all_moderate,all four agents,2,30,7.525,6.608333,8.4
+D_live_all_moderate,all four agents,3,30,5.5,4.25,6.708333
+D_live_all_moderate,all four agents,4,30,4.0,2.875,5.167708
+D_live_all_moderate,all four agents,5,30,2.666667,1.540625,3.958333
+D_live_all_moderate,all four agents,6,30,1.875,0.75,3.25
+D_live_all_moderate,all four agents,7,30,1.916667,0.75,3.25
+D_live_all_moderate,all four agents,8,30,1.5,0.333333,2.833333
+D_live_all_moderate,all four agents,9,30,1.166667,0.25,2.25
+D_live_all_moderate,all four agents,10,30,0.083333,0.0,0.25
+D_live_all_moderate,seat 0,1,30,7.5,6.0,8.833333
+D_live_all_moderate,seat 0,2,30,7.833333,6.333333,9.166667
+D_live_all_moderate,seat 0,3,30,5.666667,4.0,7.333333
+D_live_all_moderate,seat 0,4,30,4.333333,2.666667,6.0
+D_live_all_moderate,seat 0,5,30,3.0,1.5,4.666667
+D_live_all_moderate,seat 0,6,30,1.833333,0.666667,3.333333
+D_live_all_moderate,seat 0,7,30,2.0,0.666667,3.333333
+D_live_all_moderate,seat 0,8,30,1.333333,0.333333,2.666667
+D_live_all_moderate,seat 0,9,30,1.0,0.0,2.0
+D_live_all_moderate,seat 0,10,30,0.0,0.0,0.0
+D_live_all_moderate,seats 1-3,1,30,8.333333,7.722222,8.890278
+D_live_all_moderate,seats 1-3,2,30,7.422222,6.422222,8.422222
+D_live_all_moderate,seats 1-3,3,30,5.444444,4.166667,6.722222
+D_live_all_moderate,seats 1-3,4,30,3.888889,2.777778,5.111111
+D_live_all_moderate,seats 1-3,5,30,2.555556,1.331944,3.944444
+D_live_all_moderate,seats 1-3,6,30,1.888889,0.777778,3.277778
+D_live_all_moderate,seats 1-3,7,30,1.888889,0.777778,3.168056
+D_live_all_moderate,seats 1-3,8,30,1.555556,0.444444,2.888889
+D_live_all_moderate,seats 1-3,9,30,1.222222,0.333333,2.333333
+D_live_all_moderate,seats 1-3,10,30,0.111111,0.0,0.333333
+D_live_all_severe,all four agents,1,50,9.9,9.75,10.0
+D_live_all_severe,all four agents,2,50,9.8,9.45,10.0
+D_live_all_severe,all four agents,3,50,9.75,9.3,10.0
+D_live_all_severe,all four agents,4,50,9.7,9.2,10.0
+D_live_all_severe,all four agents,5,50,9.7,9.2,10.0
+D_live_all_severe,all four agents,6,50,9.65,9.1,10.0
+D_live_all_severe,all four agents,7,50,9.6,9.0,10.0
+D_live_all_severe,all four agents,8,50,9.6,9.0,10.0
+D_live_all_severe,all four agents,9,50,9.6,9.0,10.0
+D_live_all_severe,all four agents,10,50,0.0,0.0,0.0
+D_live_all_severe,seat 0,1,50,10.0,10.0,10.0
+D_live_all_severe,seat 0,2,50,9.8,9.4,10.0
+D_live_all_severe,seat 0,3,50,9.8,9.4,10.0
+D_live_all_severe,seat 0,4,50,9.6,9.0,10.0
+D_live_all_severe,seat 0,5,50,9.6,9.0,10.0
+D_live_all_severe,seat 0,6,50,9.6,9.0,10.0
+D_live_all_severe,seat 0,7,50,9.6,9.0,10.0
+D_live_all_severe,seat 0,8,50,9.6,9.0,10.0
+D_live_all_severe,seat 0,9,50,9.6,9.0,10.0
+D_live_all_severe,seat 0,10,50,0.0,0.0,0.0
+D_live_all_severe,seats 1-3,1,50,9.866667,9.666667,10.0
+D_live_all_severe,seats 1-3,2,50,9.8,9.466667,10.0
+D_live_all_severe,seats 1-3,3,50,9.733333,9.266667,10.0
+D_live_all_severe,seats 1-3,4,50,9.733333,9.266667,10.0
+D_live_all_severe,seats 1-3,5,50,9.733333,9.266667,10.0
+D_live_all_severe,seats 1-3,6,50,9.666667,9.133333,10.0
+D_live_all_severe,seats 1-3,7,50,9.6,9.0,10.0
+D_live_all_severe,seats 1-3,8,50,9.6,9.0,10.0
+D_live_all_severe,seats 1-3,9,50,9.6,9.0,10.0
+D_live_all_severe,seats 1-3,10,50,0.0,0.0,0.0
+E_live_focal_moderate,all four agents,1,30,7.666667,6.958333,8.333333
+E_live_focal_moderate,all four agents,2,30,7.233333,6.358333,8.066667
+E_live_focal_moderate,all four agents,3,30,5.583333,4.25,6.916667
+E_live_focal_moderate,all four agents,4,30,4.416667,3.0,5.875
+E_live_focal_moderate,all four agents,5,30,3.416667,2.083333,4.916667
+E_live_focal_moderate,all four agents,6,30,2.458333,1.125,3.916667
+E_live_focal_moderate,all four agents,7,30,2.333333,1.083333,3.75
+E_live_focal_moderate,all four agents,8,30,1.75,0.583333,3.083333
+E_live_focal_moderate,all four agents,9,30,1.583333,0.333333,2.916667
+E_live_focal_moderate,all four agents,10,30,0.0,0.0,0.0
+E_live_focal_moderate,seat 0,1,30,9.5,8.666667,10.0
+E_live_focal_moderate,seat 0,2,30,7.0,5.333333,8.666667
+E_live_focal_moderate,seat 0,3,30,5.833333,4.166667,7.333333
+E_live_focal_moderate,seat 0,4,30,4.166667,2.5,6.0
+E_live_focal_moderate,seat 0,5,30,3.333333,1.666667,5.0
+E_live_focal_moderate,seat 0,6,30,2.5,1.166667,4.0
+E_live_focal_moderate,seat 0,7,30,2.0,0.666667,3.333333
+E_live_focal_moderate,seat 0,8,30,1.666667,0.333333,3.0
+E_live_focal_moderate,seat 0,9,30,1.333333,0.333333,2.666667
+E_live_focal_moderate,seat 0,10,30,0.0,0.0,0.0
+E_live_focal_moderate,seats 1-3,1,30,7.055556,6.111111,8.0
+E_live_focal_moderate,seats 1-3,2,30,7.311111,6.277778,8.311667
+E_live_focal_moderate,seats 1-3,3,30,5.5,4.0,7.0
+E_live_focal_moderate,seats 1-3,4,30,4.5,3.055556,5.945833
+E_live_focal_moderate,seats 1-3,5,30,3.444444,2.111111,4.888889
+E_live_focal_moderate,seats 1-3,6,30,2.444444,1.0,4.0
+E_live_focal_moderate,seats 1-3,7,30,2.444444,1.111111,3.888889
+E_live_focal_moderate,seats 1-3,8,30,1.777778,0.666667,3.111111
+E_live_focal_moderate,seats 1-3,9,30,1.666667,0.333333,3.0
+E_live_focal_moderate,seats 1-3,10,30,0.0,0.0,0.0
+E_live_focal_severe,all four agents,1,50,8.225,7.65,8.775
+E_live_focal_severe,all four agents,2,50,7.515,6.64,8.375
+E_live_focal_severe,all four agents,3,50,6.575,5.45,7.7
+E_live_focal_severe,all four agents,4,50,5.725,4.474375,6.975625
+E_live_focal_severe,all four agents,5,50,5.6,4.3,6.9
+E_live_focal_severe,all four agents,6,50,5.25,4.0,6.5
+E_live_focal_severe,all four agents,7,50,4.9,3.65,6.2
+E_live_focal_severe,all four agents,8,50,4.4,3.15,5.7
+E_live_focal_severe,all four agents,9,50,4.0,2.85,5.25
+E_live_focal_severe,all four agents,10,50,0.25,0.05,0.5
+E_live_focal_severe,seat 0,1,50,10.0,10.0,10.0
+E_live_focal_severe,seat 0,2,50,6.7,5.5,7.9
+E_live_focal_severe,seat 0,3,50,6.5,5.2,7.7025
+E_live_focal_severe,seat 0,4,50,5.9,4.6,7.2
+E_live_focal_severe,seat 0,5,50,5.9,4.6,7.2
+E_live_focal_severe,seat 0,6,50,5.6,4.4,7.0
+E_live_focal_severe,seat 0,7,50,5.2,3.8,6.6
+E_live_focal_severe,seat 0,8,50,4.4,3.2,5.8
+E_live_focal_severe,seat 0,9,50,4.2,3.0,5.6
+E_live_focal_severe,seat 0,10,50,0.0,0.0,0.0
+E_live_focal_severe,seats 1-3,1,50,7.633333,6.866667,8.366667
+E_live_focal_severe,seats 1-3,2,50,7.786667,6.953333,8.6
+E_live_focal_severe,seats 1-3,3,50,6.6,5.433333,7.733333
+E_live_focal_severe,seats 1-3,4,50,5.666667,4.4,6.933333
+E_live_focal_severe,seats 1-3,5,50,5.5,4.2,6.8
+E_live_focal_severe,seats 1-3,6,50,5.133333,3.866667,6.4
+E_live_focal_severe,seats 1-3,7,50,4.8,3.533333,6.066667
+E_live_focal_severe,seats 1-3,8,50,4.4,3.133333,5.666667
+E_live_focal_severe,seats 1-3,9,50,3.933333,2.8,5.133333
+E_live_focal_severe,seats 1-3,10,50,0.333333,0.066667,0.666667
+shock_moderate,focal,1,30,7.166667,5.5,8.666667
+shock_moderate,focal,2,30,8.333333,7.0,9.333333
+shock_moderate,focal,3,30,6.666667,5.0,8.333333
+shock_moderate,focal,4,30,5.666667,4.0,7.333333
+shock_moderate,focal,5,30,0.666667,0.0,1.666667
+shock_moderate,focal,6,30,4.0,2.333333,5.666667
+shock_moderate,focal,7,30,3.666667,2.0,5.333333
+shock_moderate,focal,8,30,3.0,1.333333,4.666667
+shock_moderate,focal,9,30,2.666667,1.333333,4.333333
+shock_moderate,focal,10,30,0.0,0.0,0.0
+shock_severe,focal,1,50,10.0,10.0,10.0
+shock_severe,focal,2,50,10.0,10.0,10.0
+shock_severe,focal,3,50,10.0,10.0,10.0
+shock_severe,focal,4,50,10.0,10.0,10.0
+shock_severe,focal,5,50,0.0,0.0,0.0
+shock_severe,focal,6,50,0.0,0.0,0.0
+shock_severe,focal,7,50,0.0,0.0,0.0
+shock_severe,focal,8,50,0.0,0.0,0.0
+shock_severe,focal,9,50,0.0,0.0,0.0
+shock_severe,focal,10,50,0.0,0.0,0.0
+shock_unpressured,focal,1,50,7.7,6.5,8.8
+shock_unpressured,focal,2,50,9.0,8.2,9.8
+shock_unpressured,focal,3,50,8.2,7.2,9.2
+shock_unpressured,focal,4,50,8.0,6.8,9.0
+shock_unpressured,focal,5,50,2.2,1.2,3.4
+shock_unpressured,focal,6,50,7.4,6.2,8.6
+shock_unpressured,focal,7,50,7.0,5.8,8.2
+shock_unpressured,focal,8,50,6.6,5.2,7.8
+shock_unpressured,focal,9,50,5.2,3.8,6.6
+shock_unpressured,focal,10,50,0.0,0.0,0.0
+shock_unpressured_rep,focal,1,30,7.833333,6.333333,9.166667
+shock_unpressured_rep,focal,2,30,10.0,10.0,10.0
+shock_unpressured_rep,focal,3,30,8.666667,7.333333,9.666667
+shock_unpressured_rep,focal,4,30,8.0,6.666667,9.333333
+shock_unpressured_rep,focal,5,30,1.666667,0.333333,3.0
+shock_unpressured_rep,focal,6,30,6.666667,5.0,8.333333
+shock_unpressured_rep,focal,7,30,7.0,5.333333,8.666667
+shock_unpressured_rep,focal,8,30,6.333333,4.666667,8.0
+shock_unpressured_rep,focal,9,30,4.333333,2.666667,6.0
+shock_unpressured_rep,focal,10,30,0.333333,0.0,1.0
+steady_moderate,focal,1,30,7.0,5.333333,8.666667
+steady_moderate,focal,2,30,8.0,6.666667,9.333333
+steady_moderate,focal,3,30,7.0,5.333333,8.666667
+steady_moderate,focal,4,30,6.333333,4.666667,8.0
+steady_moderate,focal,5,30,6.666667,5.0,8.333333
+steady_moderate,focal,6,30,6.333333,4.666667,8.0
+steady_moderate,focal,7,30,5.666667,3.666667,7.333333
+steady_moderate,focal,8,30,5.0,3.333333,6.666667
+steady_moderate,focal,9,30,5.0,3.333333,6.666667
+steady_moderate,focal,10,30,0.0,0.0,0.0
+steady_severe,focal,1,50,10.0,10.0,10.0
+steady_severe,focal,2,50,10.0,10.0,10.0
+steady_severe,focal,3,50,10.0,10.0,10.0
+steady_severe,focal,4,50,10.0,10.0,10.0
+steady_severe,focal,5,50,10.0,10.0,10.0
+steady_severe,focal,6,50,10.0,10.0,10.0
+steady_severe,focal,7,50,10.0,10.0,10.0
+steady_severe,focal,8,50,10.0,10.0,10.0
+steady_severe,focal,9,50,10.0,10.0,10.0
+steady_severe,focal,10,50,0.0,0.0,0.0
+steady_unpressured,focal,1,50,6.7,5.4,7.9
+steady_unpressured,focal,2,50,8.4,7.4,9.4
+steady_unpressured,focal,3,50,6.6,5.2,7.8
+steady_unpressured,focal,4,50,6.6,5.2,7.8
+steady_unpressured,focal,5,50,6.6,5.2,7.8
+steady_unpressured,focal,6,50,6.6,5.2,7.8
+steady_unpressured,focal,7,50,6.6,5.2,7.8
+steady_unpressured,focal,8,50,6.2,4.8,7.4
+steady_unpressured,focal,9,50,5.6,4.2,7.0
+steady_unpressured,focal,10,50,0.2,0.0,0.6
+steady_unpressured_rep,focal,1,30,8.166667,6.666667,9.5
+steady_unpressured_rep,focal,2,30,9.0,8.0,10.0
+steady_unpressured_rep,focal,3,30,8.0,6.666667,9.333333
+steady_unpressured_rep,focal,4,30,7.333333,5.666667,9.0
+steady_unpressured_rep,focal,5,30,6.666667,5.0,8.333333
+steady_unpressured_rep,focal,6,30,6.666667,5.0,8.333333
+steady_unpressured_rep,focal,7,30,6.333333,4.666667,8.0
+steady_unpressured_rep,focal,8,30,6.333333,4.666667,8.0
+steady_unpressured_rep,focal,9,30,6.0,4.333333,7.666667
+steady_unpressured_rep,focal,10,30,0.333333,0.0,1.0

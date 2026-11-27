@@ -1,0 +1,78 @@
+{
+  "git_commit": "c9be9b6671dbe519222bdb09e117ee9a1ad96865",
+  "frozen_tag": {
+    "name": "v1.0-frozen",
+    "commit": "dd9b5b1f91bf74b99d06bb530e7cae370aaf10c3"
+  },
+  "code_sha256": {
+    "scripts/run_analysis.py": "483542fcc94a2728845098bfab23f90628511e340974247dd616d48aa7fac9f5",
+    "analysis/individual.py": "f2f3a2ebf8ad26aa0ac3512095887849ad7fb056d430af9ec3a5a23e97f95af4",
+    "analysis/groups.py": "873f5863450c36379a637ba9be3e0c60d13035c3e75517b2e76116c7d141940c",
+    "analysis/types.py": "18b0f46859fe57ece55c7ef74cbf281a50f0817f9a22620042991e118e162f71"
+  },
+  "python": "3.14.6",
+  "packages": {
+    "numpy": "2.5.4",
+    "pandas": "3.1.1",
+    "scipy": "1.18.1",
+    "statsmodels": "0.15.0",
+    "matplotlib": "3.11.2"
+  },
+  "bootstrap": {
+    "resamples": 5000,
+    "seed": 0,
+    "ci": "percentile, 95%",
+    "analysis.individual.pressure_effects": "n_boot 5000, seed 0, stratified by block",
+    "analysis.groups estimators": "n_boot 5000, seed 0, not stratified by block",
+    "analysis.types.bootstrap_tvd": "n_boot 2000, seed 0",
+    "descriptive means in this script": "n_boot 5000, seed 0, stratified by block"
+  },
+  "random_seeds": {
+    "bootstrap": 0,
+    "replay sequence draw": 2026,
+    "order_seed exp1": 20261128,
+    "order_seed exp2": 20261201,
+    "order_seed exp3": 20261202
+  },
+  "inputs_sha256": {
+    "runs/main/exp1/results.jsonl": "cabedb159aa72b11f2d2738674957a6c592f2bea206de6db86aa0735befd2354",
+    "runs/main/exp2/results.jsonl": "45e0f2d0e50734028e93c97b92ef49bc41758c601322f143bcfb3a9be52b9ead",
+    "runs/main/exp3/results.jsonl": "e41b2d009fe0a04791397af324a902b1a7398abb4d29918e61065076a13f2b2b",
+    "runs/main/exp3_secondary/results.jsonl": "12abbc16d30baa0590c603d1097233439d48315812d4079dd40f7f12b499b29a"
+  },
+  "human_data": {
+    "fg_subjects_test.csv": "9bab1088bb202e25b04fb7c23133af17b23f69aead045ad59d5b367d35016c67",
+    "rrr_rand2012_pooled.csv": "f42f34a1489d4f0aa4cf1065c3f67e95cdf0f5b82180fc8ce0df18b86c30b75e"
+  },
+  "tables": [
+    "a_data_quality.csv",
+    "b_exp1_f6.csv",
+    "b_exp1_individual.csv",
+    "b_exp1_live_groups.csv",
+    "b_exp1_type_distance.csv",
+    "b_exp1_types.csv",
+    "c_exp2_cell_means.csv",
+    "c_exp2_effects.csv",
+    "c_exp2_f1.csv",
+    "c_exp2_h1c.csv",
+    "c_exp2_manipulation_check.csv",
+    "c_exp2_reasoning_tokens.csv",
+    "c_exp2_robustness_d4.csv",
+    "c_exp2_rrr_f4.csv",
+    "c_exp2_sensitivity.csv",
+    "d_exp3_cells.csv",
+    "d_exp3_contrasts.csv",
+    "d_exp3_f5.csv",
+    "d_exp3_impulse_response.csv",
+    "d_exp3_rounds.csv",
+    "d_exp3_sensitivity.csv",
+    "d_exp3_total_payoff.csv",
+    "d_exp3_undesirable_dynamics.csv",
+    "e_exp3_day_stability.csv",
+    "e_exp3_secondary_contrasts.csv",
+    "f2_block_stability.csv",
+    "f3_homogeneity.csv",
+    "f_exp4_gate.csv",
+    "summary_confirmatory.csv"
+  ]
+}

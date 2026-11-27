@@ -1,0 +1,10 @@
+analysis,model,cell,n,unconditional_mean,unconditional_ci_lo,unconditional_ci_hi,unconditional_block0,unconditional_block1,unconditional_block2,slope_mean,slope_ci_lo,slope_ci_hi,slope_block0,slope_block1,slope_block2
+pre-registered,Haiku 4.5,sm_computer,100,7.45,6.55,8.3,7.352941,7.575758,7.424242,0.78,0.7,0.85,0.735294,0.818182,0.787879
+pre-registered,Haiku 4.5,sm_human,200,8.015,7.485,8.515,8.283582,7.58209,8.181818,0.862558,0.815,0.907558,0.880597,0.828533,0.878788
+pre-registered,gpt-oss-20b,sm_computer,97,2.597938,1.752062,3.505155,2.5625,2.8125,2.424242,0.095207,0.014005,0.178953,0.011201,0.121144,0.151515
+pre-registered,gpt-oss-20b,sm_human,192,3.713542,3.010417,4.453125,4.076923,3.90625,3.142857,0.131696,0.061094,0.200419,0.146454,0.131392,0.11678
+pre-registered,Qwen3-14B,sm_computer,100,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+pre-registered,Qwen3-14B,sm_human,200,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+benchmark,"Human (F&G 2010, test split)",strategy method,71,7.183099,5.605282,8.859859,,,,0.36799,0.267843,0.469236,,,
+D1 (a): without resumed units,Haiku 4.5,sm_computer,87,7.356322,6.37931,8.275862,7.352941,7.575758,7.0,0.770115,0.678161,0.850575,0.735294,0.818182,0.75
+D1 (a): without resumed units,Haiku 4.5,sm_human,152,8.013158,7.401151,8.592105,8.283582,7.58209,8.611111,0.85863,0.802632,0.908049,0.880597,0.828533,0.888889

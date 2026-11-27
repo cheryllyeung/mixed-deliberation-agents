@@ -1,0 +1,6 @@
+target,estimate,ci_lo,ci_hi,same_sign_all_blocks,met
+harmful spillover (4.2.1),1.977593,0.540917,3.412653,True,False
+amplification (4.2.2),2.05065,1.318103,4.172604,True,True
+negative pressured-agent loss (4.3),1.032889,0.111089,1.936033,True,False
+"Qwen3-14B compute-constraint effect, H1a (budget_severe, unconditional)",9.4,8.6,10.0,True,True
+"Qwen3-14B compute-constraint effect, H1b (budget_severe, slope)",0.867532,0.858442,0.877922,True,True

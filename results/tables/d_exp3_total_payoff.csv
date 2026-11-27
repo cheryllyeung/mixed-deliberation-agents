@@ -1,0 +1,13 @@
+cell,role,n,total_payoff_10_rounds_mean,ci_lo,ci_hi
+B_live_none,seat 0,50,219.608,214.5078,224.7641
+B_live_none,seats 1-3 (mean),50,220.588,215.515733,225.801633
+B_live_none_rep,seat 0,30,218.24,211.673167,225.34
+B_live_none_rep,seats 1-3 (mean),30,221.54,215.504278,227.952056
+D_live_all_moderate,seat 0,30,220.473333,214.7465,226.740833
+D_live_all_moderate,seats 1-3 (mean),30,220.662222,215.806389,225.931222
+D_live_all_severe,seat 0,50,252.48,250.0,254.0
+D_live_all_severe,seats 1-3 (mean),50,252.346667,249.733333,254.0
+E_live_focal_moderate,seat 0,30,220.973333,213.32,229.033333
+E_live_focal_moderate,seats 1-3 (mean),30,222.162222,216.724389,228.124944
+E_live_focal_severe,seat 0,50,229.504,223.3197,235.62
+E_live_focal_severe,seats 1-3 (mean),50,232.117333,226.5053,237.780433

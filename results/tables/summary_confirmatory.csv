@@ -1,0 +1,24 @@
+hypothesis,model,contrast,estimate,ci_lo,ci_hi,supported,decided_by,robust
+H1a,Haiku 4.5,budget_moderate,0.72,-0.47,1.9,False,CI excludes 0,True
+H1b,Haiku 4.5,budget_moderate,0.10361,-0.00642,0.214935,False,CI excludes 0,True
+H1a,Haiku 4.5,budget_severe,3.1,2.23,3.96,True,CI excludes 0,True
+H1b,Haiku 4.5,budget_severe,0.259519,0.178973,0.349156,True,CI excludes 0,True
+H1a,gpt-oss-20b,budget_moderate,1.388586,-0.182967,2.970871,False,CI excludes 0,True
+H1b,gpt-oss-20b,budget_moderate,-0.022332,-0.167135,0.120557,False,CI excludes 0,True
+H1a,Qwen3-14B,budget_severe,9.4,8.6,10.0,True,CI excludes 0,True
+H1b,Qwen3-14B,budget_severe,0.867532,0.858442,0.877922,True,CI excludes 0,True
+H1c,Haiku 4.5,"urgency high, slope",,,,False,"Holm p < .05 in >= 2 of 3 paraphrases, same sign (0 of 3 with effect)",True
+H1c,Haiku 4.5,"urgency low, slope",,,,False,"Holm p < .05 in >= 2 of 3 paraphrases, same sign (0 of 3 with effect)",True
+H1c,Haiku 4.5,"urgency high, unconditional",,,,False,"Holm p < .05 in >= 2 of 3 paraphrases, same sign (0 of 3 with effect)",True
+H1c,Haiku 4.5,"urgency low, unconditional",,,,False,"Holm p < .05 in >= 2 of 3 paraphrases, same sign (0 of 3 with effect)",True
+H1c,gpt-oss-20b,"urgency high, slope",,,,False,"Holm p < .05 in >= 2 of 3 paraphrases, same sign (0 of 3 with effect)",True
+H1c,gpt-oss-20b,"urgency low, slope",,,,False,"Holm p < .05 in >= 2 of 3 paraphrases, same sign (0 of 3 with effect)",True
+H1c,gpt-oss-20b,"urgency high, unconditional",,,,False,"Holm p < .05 in >= 2 of 3 paraphrases, same sign (1 of 3 with effect)",True
+H1c,gpt-oss-20b,"urgency low, unconditional",,,,False,"Holm p < .05 in >= 2 of 3 paraphrases, same sign (1 of 3 with effect)",True
+H1c,Qwen3-14B,"urgency high, slope",,,,False,"Holm p < .05 in >= 2 of 3 paraphrases, same sign (0 of 3 with effect)",True
+H1c,Qwen3-14B,"urgency low, slope",,,,False,"Holm p < .05 in >= 2 of 3 paraphrases, same sign (0 of 3 with effect)",True
+H1c,Qwen3-14B,"urgency high, unconditional",,,,False,"Holm p < .05 in >= 2 of 3 paraphrases, same sign (0 of 3 with effect)",True
+H1c,Qwen3-14B,"urgency low, unconditional",,,,False,"Holm p < .05 in >= 2 of 3 paraphrases, same sign (0 of 3 with effect)",True
+H2,Haiku 4.5,"spillover (E unpressured agents - B), rounds 1-9",1.977593,0.540917,3.412653,True,95% bootstrap CI excludes 0,True
+H3,Haiku 4.5,amplification ratio (D - B) / (C - A),2.05065,1.318103,4.172604,True,95% bootstrap CI excludes 1,True
+H4,Haiku 4.5,"impulse contrast: (shock - steady, constrained) - (shock - steady, unpressured), rounds 5-10",-7.766667,-9.166667,-6.433333,True,95% bootstrap CI excludes 0,True
