@@ -185,6 +185,29 @@ def fig5(t, theme):
     save(fig, "fig5", theme)
 
 
+# ------------------------------------------------------------------ fig6 (post hoc exploratory, E5)
+
+def fig6(t, theme):
+    """Mean reasoning tokens against mean unconditional contribution, one point per Exp. 2 strategy-method cell."""
+    d = pd.read_csv(TAB / "exploratory_e5_tokens_and_contribution.csv")
+    fig, ax = new(t)
+    for model, col, mk, _ in MODELS:
+        g = d[d.model == model]
+        ax.errorbar(g.reasoning_tokens_mean, g.unconditional_mean,
+                    xerr=[g.reasoning_tokens_mean - g.tokens_ci_lo, g.tokens_ci_hi - g.reasoning_tokens_mean],
+                    yerr=[g.unconditional_mean - g.unconditional_ci_lo, g.unconditional_ci_hi - g.unconditional_mean],
+                    color=t[col], marker=mk, ls="none", capsize=4, capthick=1.5, elinewidth=1.5, markersize=13,
+                    markeredgecolor=t["bg"], markeredgewidth=2, label=f"{model} ({len(g)} cells)")
+    ax.set_xlim(left=-150)
+    ax.set_ylim(-0.4, 12)
+    ax.set_xlabel("Mean reasoning tokens per call")
+    ax.set_ylabel("Mean unconditional contribution (0-20)")
+    fig.legend(loc="outside upper left", ncols=3)
+    ax.text(0.995, 0.975, "POST HOC, EXPLORATORY. Exp. 2, one point per cell (about 100 agents); bars: 95% CI.",
+            transform=ax.transAxes, ha="right", va="top", color=t["muted"], fontsize=t["base"] - 5)
+    save(fig, "fig6", theme)
+
+
 def main():
     for theme, t in THEMES.items():
         style(t)
@@ -195,6 +218,8 @@ def main():
         rounds_figure(t, theme, "fig4", dict(B="B_live_none_rep", D="D_live_all_moderate", E="E_live_focal_moderate", level="moderate"),
                       "Exp. 3 secondary cells against the concurrent replicate control (27 Nov), Haiku 4.5; bands and bars: 95% CI.")
         fig5(t, theme)
+        if (TAB / "exploratory_e5_tokens_and_contribution.csv").exists():
+            fig6(t, theme)
     print(f"font: {font_family()}; wrote {len(list(FIG.glob('*.png')))} files to {FIG}")
 
 
