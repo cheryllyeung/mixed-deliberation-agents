@@ -1060,7 +1060,7 @@ def main():
         "inputs_sha256": {f"runs/main/{d}/results.jsonl": sha(ROOT / "runs/main" / d / "results.jsonl") for d in RUN_DIRS.values()},
         "human_data": {"fg_subjects_test.csv": sha(ROOT / "data/splits/fg_subjects_test.csv"),
                        "rrr_rand2012_pooled.csv": sha(ROOT / "data/splits/rrr_rand2012_pooled.csv")},
-        "tables": sorted(p.name for p in TAB.glob("*.csv")),
+        "tables": sorted(p.name for p in TAB.glob("*.csv") if not p.name.startswith("exploratory_")),
     }
     (OUT / "run_info.json").write_text(json.dumps(info, indent=2) + "\n")
     print(f"wrote {OUT / 'RESULTS.md'}, {len(info['tables'])} tables, run_info.json")
