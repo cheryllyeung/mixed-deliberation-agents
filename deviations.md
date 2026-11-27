@@ -581,3 +581,10 @@ units and calls completed, validity and imputation flags, providers, retries, to
 
 If this run is interrupted, the same command is run again and only the undone units run, under the rules of D1,
 D2 and D5; an interruption is recorded in a new entry.
+
+**Power source at launch (27 Nov 2026).** This run was started on battery power, at Cheryl Yeung's decision, and
+not on AC power as D7 set for long runs. Battery level at launch: 62% (13:36 UTC+8). The lid stays open and the
+machine stays in use for the whole run. The run is started detached with `nohup` and
+`caffeinate -d -i -m -s`, so that display sleep and idle sleep are both blocked. If the battery falls below 20%
+while units are still undone, the run is reported at once. The dry run of this selection gives 270 units, 5,400
+calls and an estimate of 30.66 USD, against a `limit_remaining` of 42.89 USD.
