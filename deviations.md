@@ -588,3 +588,17 @@ machine stays in use for the whole run. The run is started detached with `nohup`
 `caffeinate -d -i -m -s`, so that display sleep and idle sleep are both blocked. If the battery falls below 20%
 while units are still undone, the run is reported at once. The dry run of this selection gives 270 units, 5,400
 calls and an estimate of 30.66 USD, against a `limit_remaining` of 42.89 USD.
+
+**Run record (27 Nov 2026).** Started 13:36 (UTC+8) with
+`python scripts/run_experiment.py configs/exp3.yaml --secondary-with-replicates`; the pass ended normally at
+14:36 with 270 of 270 units, no failed unit, no abort and no resume. It ran in one pass, so each of the 3 blocks
+is one stretch of time (block 0 13:36 to 13:56, block 1 13:56 to 14:16, block 2 14:16 to 14:36) and every block
+holds 10 units of each of the nine cells. Operational counts: 5,400 decision calls, all served by Amazon
+Bedrock; no invalid answer, no imputed decision, no group or sequence rerun; no connection error, timeout,
+HTTP 429 or HTTP 402; no cell above the 5% invalid rate of §8; `errors.jsonl` was not created. The sequence ids
+of `A_replay_unpressured_rep` and `C_replay_moderate` are the same and equal those of units 0 to 29 of
+`A_replay_unpressured` in the primary run. The run stayed on battery throughout (62% at launch, 49% at the end)
+and the machine did not sleep. The key's `limit_remaining` after the run was 10.55 USD (usage of this run
+32.33 USD against the estimate of 30.66 USD). The files are listed with SHA-256, size and line count in
+`data_manifest_20261127.json`; the files of the primary runs still match `data_manifest_20261126.json`. No
+outcome value from Exp. 1, Exp. 2 or Exp. 3, including this run, has been inspected.

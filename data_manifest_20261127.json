@@ -1,0 +1,44 @@
+{
+  "written": "2026-11-27T14:36:39+08:00",
+  "note": "SHA-256, byte size and line count of every file under runs/main/exp3_secondary (the Exp. 3 secondary cells and the replicate control cells of deviations.md D8), as collected. Computed from file bytes only, before any outcome value was inspected. units = number of lines of results.jsonl (one line per completed unit). The files of the primary runs are in data_manifest_20261126.json and were not changed by this run.",
+  "git_commit_at_writing": "e42acdbf0285f4638520451a77fb8a864e716b28",
+  "experiments": {
+    "exp3_secondary": {
+      "units": 270,
+      "n_files": 5,
+      "bytes": 25563293,
+      "files": [
+        {
+          "path": "runs/main/exp3_secondary/calls_anthropic_claude-haiku-4.5.jsonl",
+          "sha256": "01be373464a10c2c7afeb66cd39189ec5dd8db11ae2c3ecef28c59f6adee6f59",
+          "bytes": 25141394,
+          "lines": 5400
+        },
+        {
+          "path": "runs/main/exp3_secondary/preflight.jsonl",
+          "sha256": "fde1c58277006e78ea834e8ff31e1becfa6acf9f79b60edc6bb49363ef2cdf98",
+          "bytes": 2020,
+          "lines": 3
+        },
+        {
+          "path": "runs/main/exp3_secondary/results.jsonl",
+          "sha256": "12abbc16d30baa0590c603d1097233439d48315812d4079dd40f7f12b499b29a",
+          "bytes": 418920,
+          "lines": 270
+        },
+        {
+          "path": "runs/main/exp3_secondary/run_20261127.log",
+          "sha256": "a6bccf2fb987c58bc34c187d5502ae3d91b1ac1e352c216d5f424ddaa0ff57a9",
+          "bytes": 953,
+          "lines": 13
+        },
+        {
+          "path": "runs/main/exp3_secondary/run_20261127.pid",
+          "sha256": "468d842ac000f08662d8f56336f92690dd6207f29a3563da56a062326523dc7b",
+          "bytes": 6,
+          "lines": 1
+        }
+      ]
+    }
+  }
+}
