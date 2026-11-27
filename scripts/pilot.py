@@ -26,7 +26,8 @@ from engine import game  # noqa: E402
 from engine.game import AgentConfig, run_live_group, run_replay, run_strategy_method  # noqa: E402
 from engine.log import RunLogger, read_jsonl  # noqa: E402
 from engine.models import OpenRouterModel  # noqa: E402
-from engine.prompts import condition, rules  # noqa: E402
+from engine.prompts import DEFAULT_MULTIPLIER, MULTIPLIER_TEXT, condition, multiplier_key, rules  # noqa: E402
+from engine import comprehension  # noqa: E402
 from engine.sequences import human_sequences, shock_sequence, steady_sequence  # noqa: E402
 from analysis.groups import collapse_rate  # noqa: E402
 from analysis.types import summarise_schedules, type_distribution  # noqa: E402
@@ -393,15 +394,19 @@ def _last_json_answer(text: str):
 
 
 def cmd_comprehension(a):
-    qs = json.loads((ROOT / "prompts/comprehension_questions.json").read_text())
+    # --multiplier (deviations.md D11): the rules and the answer key of that multiplier. Without it the
+    # command is the frozen gate: the rules at 1.6 and the answers of prompts/comprehension_questions.json.
+    mult = multiplier_key(a.multiplier)
+    qs = comprehension.questions(mult)
     m = client(a.model)
     log = RunLogger(RUNS / f"comprehension_{a.model.replace('/', '_')}{ptag()}.jsonl")
-    run_id = f"comprehension_{a.mode}_budget_{a.budget}" + ("" if a.condition == "control" else f"_{a.condition}")
+    run_id = (f"comprehension_{a.mode}_budget_{a.budget}" + ("" if a.condition == "control" else f"_{a.condition}")
+              + ("" if mult == DEFAULT_MULTIPLIER else f"_mult_{MULTIPLIER_TEXT[mult][0]}"))
     correct = total = 0
     missed = {}
     for i in range(a.n):
         for qi, q in enumerate(qs):
-            system = rules()
+            system = rules(multiplier=mult)
             cond_text = condition(a.condition)       # condition text between question and answer format
             user = q["q"] + (f"\n\n{cond_text}\n" if cond_text else "") + COMPREHENSION_SUFFIX[a.mode]
             r = m.complete(system, user, temperature=1.0, reasoning_budget=a.budget, seed=i)
@@ -415,8 +420,8 @@ def cmd_comprehension(a):
                       prompt_system=system, prompt_user=user, raw_output=r.text, parsed=ans, correct=ok,
                       reasoning_tokens=r.reasoning_tokens, output_tokens=r.output_tokens, latency_ms=r.latency_ms,
                       provider=r.provider, reasoning_text=r.reasoning_text, reasoning_is_summary=r.reasoning_is_summary,
-                      condition=a.condition)
-    print(f"{a.model} mode={a.mode} budget={a.budget}: comprehension accuracy {correct}/{total} = {correct / total:.3f} (threshold 0.90)")
+                      condition=a.condition, multiplier=mult)
+    print(f"{a.model} mode={a.mode} budget={a.budget} multiplier={MULTIPLIER_TEXT[mult][0]}: comprehension accuracy {correct}/{total} = {correct / total:.3f} (threshold 0.90)")
     for qi, answers in sorted(missed.items()):
         print(f"  missed Q{qi} (expected {qs[qi]['a']}): {len(answers)}/{a.n} wrong, answers given {answers}")
 
@@ -451,6 +456,8 @@ if __name__ == "__main__":
     s.add_argument("--mode", choices=list(COMPREHENSION_SUFFIX), default="direct",
                    help="direct = bare JSON answer; working = calculation in text, JSON on last line")
     s.add_argument("--condition", default="control", help="condition text placed between the question and the answer format")
+    s.add_argument("--multiplier", type=float, default=DEFAULT_MULTIPLIER,
+                   help=f"pool multiplier of the rules and of the answer key (deviations.md D11); one of {sorted(MULTIPLIER_TEXT)}")
     s = sub.add_parser("sm-multi"); s.add_argument("--model", required=True); s.add_argument("--conditions", nargs="+", required=True)
     s.add_argument("--n", type=int, default=30); s.add_argument("--budget", type=parse_budget, default=None)
     s.add_argument("--order-seed", type=int, default=20261124); s.add_argument("--max-concurrent", type=int, default=4)

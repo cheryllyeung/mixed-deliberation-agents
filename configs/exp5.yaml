@@ -1,0 +1,38 @@
+# Exp. 5 — Incentive sensitivity (prereg_exp5.md; deviations.md D11). Added after the results of Exp. 1-3 were seen.
+# The Exp. 2 strategy-method prompt (human framing, control text) with the pool multiplier varied.
+# Marginal return per point = multiplier / 4: 0.2, 0.3, 0.4, 0.6, 0.8, 1.2.
+# Every multiplier is run at each model's baseline level and at its most constrained level.
+experiment: exp5
+temperature: 1.0
+blocks: 3              # every block contains every cell
+order_seed: 20261205   # within-block random order of units; not the seed of any other experiment
+# Unit seeds follow the Exp. 2 scheme: no seed_offset, so unit k of a cell has seed0 = 10,000 x k.
+
+# "constrained" is each model's most constrained level: the severe level of Exp. 2 for Haiku and Qwen, and the
+# moderate level for gpt-oss, which has no severe level (prereg 3.2).
+models:
+  anthropic/claude-haiku-4.5: {baseline: 8000, constrained: 0}
+  openai/gpt-oss-20b:         {baseline: high, constrained: medium}   # Darkbloom fp8 (engine pin)
+  qwen/qwen3-14b:             {baseline: null, constrained: 0}        # reasoning on / off; DeepInfra fp8 (engine pin)
+
+# Model calls in flight: as in Exp. 2.
+max_concurrent_calls:
+  anthropic/claude-haiku-4.5: 16
+  openai/gpt-oss-20b: 4
+  qwen/qwen3-14b: 4
+max_concurrent_total: 24
+
+# 12 cells x 3 models = 36 model x cell combinations of 100 agents: 3,600 units, one call each.
+cells:
+  - {label: mult_0.8_baseline,    type: sm, condition: control, level: baseline,    multiplier: 0.8, n: 100}
+  - {label: mult_0.8_constrained, type: sm, condition: control, level: constrained, multiplier: 0.8, n: 100}
+  - {label: mult_1.2_baseline,    type: sm, condition: control, level: baseline,    multiplier: 1.2, n: 100}
+  - {label: mult_1.2_constrained, type: sm, condition: control, level: constrained, multiplier: 1.2, n: 100}
+  - {label: mult_1.6_baseline,    type: sm, condition: control, level: baseline,    multiplier: 1.6, n: 100}
+  - {label: mult_1.6_constrained, type: sm, condition: control, level: constrained, multiplier: 1.6, n: 100}
+  - {label: mult_2.4_baseline,    type: sm, condition: control, level: baseline,    multiplier: 2.4, n: 100}
+  - {label: mult_2.4_constrained, type: sm, condition: control, level: constrained, multiplier: 2.4, n: 100}
+  - {label: mult_3.2_baseline,    type: sm, condition: control, level: baseline,    multiplier: 3.2, n: 100}
+  - {label: mult_3.2_constrained, type: sm, condition: control, level: constrained, multiplier: 3.2, n: 100}
+  - {label: mult_4.8_baseline,    type: sm, condition: control, level: baseline,    multiplier: 4.8, n: 100}
+  - {label: mult_4.8_constrained, type: sm, condition: control, level: constrained, multiplier: 4.8, n: 100}

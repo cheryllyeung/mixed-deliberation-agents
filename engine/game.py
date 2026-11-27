@@ -11,7 +11,7 @@ from .log import RunLogger
 from .models import ConnectionFailed, InsufficientCredits, ModelCallFailed, ModelResponse  # noqa: F401  (re-exported)
 from .parse import ParseError, parse_contribution, parse_strategy
 from .payoff import GameParams, payoffs
-from .prompts import decision_prompt, strategy_prompt, oneshot_prompt
+from .prompts import DEFAULT_MULTIPLIER, decision_prompt, multiplier_key, strategy_prompt, oneshot_prompt
 
 MAX_RETRIES = 3   # parse retries after the first attempt (prereg §8)
 MAX_GROUP_ATTEMPTS = 3   # reruns allowed when a round-1 decision is invalid
@@ -78,6 +78,19 @@ class AgentConfig:
     temperature: float = 1.0
     groupmates: str = "human"           # 'human' | 'computer'
     is_pressured: bool = False
+    multiplier: float = DEFAULT_MULTIPLIER   # pool multiplier shown in the rules (deviations.md D11); strategy method only
+
+
+# The one-shot rules (prompts/rules_oneshot.txt) have their own fixed multiplier; it is what a one-shot record logs.
+ONESHOT_MULTIPLIER = 2.0
+
+
+def _default_multiplier_only(agents, params: GameParams, what: str):
+    """Repeated games show the frozen rules (1.6) and pay with params.multiplier: refuse anything else, so the
+    rules an agent reads and the payoffs it is shown can never disagree."""
+    for ag in agents:
+        if multiplier_key(ag.multiplier) != DEFAULT_MULTIPLIER or abs(params.multiplier - DEFAULT_MULTIPLIER) > 1e-9:
+            raise ValueError(f"{what}: only the default multiplier {DEFAULT_MULTIPLIER} is defined for repeated games")
 
 
 def _log_failed_attempts(agent: AgentConfig, attempts: list[dict], seed, log: RunLogger, meta: dict):
@@ -155,10 +168,12 @@ def run_strategy_method(agent: AgentConfig, n: int, log: RunLogger, run_id: str 
     """n independent agents, each one call. Returns list of (u, schedule) or None when parsing failed.
     agent_offset: first agent_id (lets a driver run agents one at a time and resume)."""
     run_id = run_id or f"sm-{uuid.uuid4().hex[:8]}"
-    system, user = strategy_prompt(agent.condition, agent.groupmates)
+    multiplier = multiplier_key(agent.multiplier)
+    system, user = strategy_prompt(agent.condition, agent.groupmates, multiplier)
     out = []
     for i in range(n):
-        meta = dict(run_id=run_id, experiment="strategy_method", agent_id=agent_offset + i, round=0, group_id=None)
+        meta = dict(run_id=run_id, experiment="strategy_method", agent_id=agent_offset + i, round=0, group_id=None,
+                    multiplier=multiplier)
         out.append(_call_with_retry(agent, system, user, parse_strategy, seed0 + i, log, meta))
     return out
 
@@ -166,10 +181,13 @@ def run_strategy_method(agent: AgentConfig, n: int, log: RunLogger, run_id: str 
 def run_oneshot(agent: AgentConfig, n: int, log: RunLogger, run_id: str | None = None, seed0: int = 0,
                 agent_offset: int = 0):
     run_id = run_id or f"os-{uuid.uuid4().hex[:8]}"
+    if multiplier_key(agent.multiplier) != DEFAULT_MULTIPLIER:
+        raise ValueError("the one-shot game has its own fixed rules; a multiplier cannot be set for it")
     system, user = oneshot_prompt(agent.condition)
     out = []
     for i in range(n):
-        meta = dict(run_id=run_id, experiment="oneshot", agent_id=agent_offset + i, round=0, group_id=None)
+        meta = dict(run_id=run_id, experiment="oneshot", agent_id=agent_offset + i, round=0, group_id=None,
+                    multiplier=ONESHOT_MULTIPLIER)
         out.append(_call_with_retry(agent, system, user, parse_contribution, seed0 + i, log, meta))
     return out
 
@@ -201,6 +219,7 @@ def run_live_group(agents: list[AgentConfig], log: RunLogger, group_id: str, par
     on_invalid='raise' raises instead.
     """
     assert len(agents) == params.group_size
+    _default_multiplier_only(agents, params, f"group {group_id}")
     run_id = run_id or f"live-{uuid.uuid4().hex[:8]}"
     for attempt in range(max_group_attempts):
         try:
@@ -218,7 +237,8 @@ def _play_live_group(agents, log, group_id, params, run_id, seed0, on_invalid, a
     def one_call(r: int, i: int):
         ag = agents[i]
         system, user = decision_prompt(r, params.rounds, history[i], ag.condition, ag.groupmates)
-        meta = dict(run_id=run_id, experiment="live", group_id=group_id, agent_id=i, round=r, group_attempt=attempt)
+        meta = dict(run_id=run_id, experiment="live", group_id=group_id, agent_id=i, round=r, group_attempt=attempt,
+                    multiplier=params.multiplier)
         return _call_with_retry(ag, system, user, parse_contribution, seed0 + 100 * r + i, log, meta)
 
     for r in range(1, params.rounds + 1):
@@ -252,6 +272,7 @@ def run_replay(focal: AgentConfig, others_sequence: list[list[int]], log: RunLog
     Invalid-response policy as in run_live_group (carry forward; invalid round 1 reruns the sequence).
     """
     assert len(others_sequence) == params.rounds and all(len(x) == params.group_size - 1 for x in others_sequence)
+    _default_multiplier_only([focal], params, f"replay {sequence_id}")
     run_id = run_id or f"replay-{uuid.uuid4().hex[:8]}"
     for attempt in range(max_group_attempts):
         try:
@@ -267,7 +288,8 @@ def _play_replay(focal, others_sequence, log, sequence_id, params, run_id, seed0
     past, out = [], []
     for r in range(1, params.rounds + 1):
         system, user = decision_prompt(r, params.rounds, past, focal.condition, focal.groupmates)
-        meta = dict(run_id=run_id, experiment="replay", group_id=sequence_id, agent_id=0, round=r, group_attempt=attempt)
+        meta = dict(run_id=run_id, experiment="replay", group_id=sequence_id, agent_id=0, round=r, group_attempt=attempt,
+                    multiplier=params.multiplier)
         v = _call_with_retry(focal, system, user, parse_contribution, seed0 + r, log, meta)
         prev = past[-1]["own"] if past else None
         v, imp = _resolve_invalid(v, prev, on_invalid, f"replay {sequence_id} round {r}")

@@ -1,4 +1,4 @@
-"""Full-experiment driver for Exp. 1-3 (prereg §3.4).
+"""Full-experiment driver for Exp. 1-3 (prereg §3.4) and Exp. 5 (prereg_exp5.md, deviations.md D11).
 
     python scripts/run_experiment.py configs/exp1.yaml --dry-run      # FakeModel, counts + cost/time estimate
     python scripts/run_experiment.py configs/exp3.yaml --include-secondary
@@ -48,6 +48,7 @@ from engine import game  # noqa: E402
 from engine.game import AgentConfig, run_live_group, run_oneshot, run_preflight, run_replay, run_strategy_method  # noqa: E402
 from engine.models import ConnectionFailed, InsufficientCredits, ModelCallFailed  # noqa: E402
 from engine.log import RunLogger, read_jsonl  # noqa: E402
+from engine.prompts import DEFAULT_MULTIPLIER, multiplier_key  # noqa: E402
 from engine.sequences import shock_sequence, steady_sequence  # noqa: E402
 
 GROUP_TYPES = {"live", "replay", "shock", "steady"}
@@ -146,6 +147,10 @@ def validate(cfg: dict):
             raise ValueError(f"cell {c['label']}: unknown type {c['type']}")
         if int(c["n"]) < blocks:
             raise ValueError(f"cell {c['label']}: n={c['n']} < blocks={blocks}; a block would miss this cell")
+        if "multiplier" in c:               # deviations.md D11: defined for the strategy method only
+            if c["type"] != "sm":
+                raise ValueError(f"cell {c['label']}: a multiplier is defined for strategy-method cells only")
+            multiplier_key(c["multiplier"])     # raises for a value the rules text is not defined for
     labels = [c["label"] for c in cfg["cells"]]
     if len(labels) != len(set(labels)):
         raise ValueError("cell labels must be unique")
@@ -354,12 +359,12 @@ class Runner:
                 self._logs[model] = RunLogger(self.out / f"calls_{model.replace('/', '_')}.jsonl")
             return self._logs[model]
 
-    def _agent(self, model, level_name, condition, groupmates="human", pressured=False):
+    def _agent(self, model, level_name, condition, groupmates="human", pressured=False, multiplier=DEFAULT_MULTIPLIER):
         _, budget = _level(self.cfg, model, level_name)
         return AgentConfig(_Guarded(self.factory(model), self._abort, self._abort_reason, self._conn), model,
                            condition=condition, reasoning_budget=budget,
                            temperature=float(self.cfg.get("temperature", 1.0)), groupmates=groupmates,
-                           is_pressured=pressured)
+                           is_pressured=pressured, multiplier=multiplier)
 
     def _sequences(self, n):
         with self._lock:
@@ -378,7 +383,8 @@ class Runner:
         cond = c.get("condition", "control")
         if u.type in AGENT_TYPES:
             ag = self._agent(u.model, c["level"], cond, c.get("groupmates", "human"),
-                             pressured=c["level"] != "baseline")
+                             pressured=c["level"] != "baseline",
+                             multiplier=multiplier_key(c.get("multiplier", DEFAULT_MULTIPLIER)))
             fn = run_strategy_method if u.type == "sm" else run_oneshot
             v = fn(ag, 1, log, run_id=run_id, seed0=u.seed0, agent_offset=u.k)[0]
             outcome = {"valid": v is not None, "value": v}
@@ -404,6 +410,8 @@ class Runner:
                "replicate": bool(c.get("replicate")), "replicate_of": c.get("replicate_of"),
                "resumed": self.resumed, "pass_started_ts": self.pass_started,
                "variant": self.cfg.get("variant"), "provider_override": (self.cfg.get("providers") or {}).get(u.model),
+               # only a cell that sets a multiplier carries it (deviations.md D11); Exp. 1-3 records are as before
+               **({"multiplier": multiplier_key(c["multiplier"])} if "multiplier" in c else {}),
                "ts": time.time(), **outcome}
         with self._lock, self.results_path.open("a", encoding="utf-8") as f:
             f.write(json.dumps(rec, default=str) + "\n")

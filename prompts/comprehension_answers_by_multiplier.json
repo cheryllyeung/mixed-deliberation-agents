@@ -1,0 +1,11 @@
+{
+ "note": "Answers to the ten questions of comprehension_questions.json, in the same order, for each pool multiplier (deviations.md D11). The row for 1.6 equals the answers in that file. A test checks every row against engine.payoff.",
+ "answers": {
+  "0.8": [16, 20, 4, 32, 18, 21, 0, 0, 8, 8],
+  "1.2": [24, 20, 6, 38, 22, 24, 20, 0, 12, 8],
+  "1.6": [32, 20, 8, 44, 26, 27, 20, 0, 16, 8],
+  "2.4": [48, 20, 12, 56, 34, 33, 20, 0, 24, 8],
+  "3.2": [64, 20, 16, 68, 42, 39, 20, 0, 32, 8],
+  "4.8": [96, 20, 24, 92, 58, 51, 20, 20, 48, 8]
+ }
+}
