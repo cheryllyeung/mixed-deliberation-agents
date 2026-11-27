@@ -12,7 +12,9 @@ Tables and the verdicts defined in prereg_exp5.md; no interpretation.
 Comprehension gate records (prereg_exp5.md 6):
   multiplier 1.6          the gate run of 24 Nov 2026 on the frozen prompts (prereg 5; the records of deviations D10)
   every other multiplier  the records written by `scripts/pilot.py comprehension --multiplier M`, control text.
-                          All such records are used; n is shown, so a gate that was run more than once is visible.
+                          A gate is one run of 100 answers (10 passes of the 10 questions); a cell with fewer is
+                          'incomplete', and a cell with more, or with a pass and question twice, stops the script:
+                          answers are never pooled across runs.
 A record of a pinned model that came from another provider is left out and counted.
 """
 from __future__ import annotations
@@ -42,6 +44,7 @@ SHORT = {E.HAIKU: "Haiku 4.5", E.GPT: "gpt-oss-20b", E.QWEN: "Qwen3-14B"}
 RESERVED = (ROOT / "results", ROOT / "results/tables")      # the output of the pre-registered analysis
 FROZEN_GATE_WINDOW = ("2026-11-24 22:30", "2026-11-24 23:00")          # UTC+8; the gate run of prereg 5
 WHOLE = {"n", "holm_family_size", "units_planned", "units_done", "units_valid", "agents_excluded_invalid", "decision_calls",
+         "agents_excluded_other_provider", "units_analysed",
          "calls_parse_failed", "calls_from_other_provider", "units_resumed_pass", "n_calls", "correct", "unparseable"}
 
 
@@ -131,22 +134,22 @@ def _yes(v) -> str:
 
 
 def write_report(results: list[dict], out_dir: Path, n_boot: int = E.N_BOOT, seed: int = E.SEED, calls: list[dict] | None = None,
-                 planned: dict | None = None, gate: list[dict] | None = None, gate_left: dict | None = None) -> dict:
+                 planned: dict | None = None, gate: list[dict] | None = None, gate_left: dict | None = None,
+                 gate_answers: int = E.GATE_ANSWERS) -> dict:
     """Write EXP5.md and tables/exp5_*.csv under out_dir and return the tables.
-    calls and planned add the data-quality and manipulation-check tables; gate (comprehension records, see
-    gate_records) adds the comprehension table and sets the status of the H5 tests."""
+    calls: excludes off-pin answers of the pinned models and adds the manipulation check; with planned also the
+    data-quality table. gate (comprehension records, see gate_records) adds the comprehension table. The gate
+    and the manipulation check set the status of the H5 tests. gate_answers: answers in one gate (100)."""
     out_dir = Path(out_dir)
     if out_dir.resolve() in {p.resolve() for p in RESERVED}:
         raise ValueError(f"{out_dir} holds the pre-registered results; Exp. 5 output goes to its own directory")
     (out_dir / "tables").mkdir(parents=True, exist_ok=True)
-    comp = E.comprehension_table(gate) if gate is not None else None
-    t = E.estimate(results, n_boot, seed, comprehension=comp)
+    comp = E.comprehension_table(gate, gate_answers) if gate is not None else None
+    t = E.estimate(results, n_boot, seed, comprehension=comp, calls=calls)
     if comp is not None:
         t["comprehension"] = comp
     if calls is not None and planned is not None:
         t["data_quality"] = E.data_quality(results, calls, planned)
-    if calls is not None:
-        t["reasoning_tokens"], t["manipulation_check"] = E.token_tables(calls, n_boot, seed)
     for name, d in t.items():
         _save(d, out_dir / "tables" / f"exp5_{name}.csv")
     show = {}
@@ -186,21 +189,30 @@ def write_report(results: list[dict], out_dir: Path, n_boot: int = E.N_BOOT, see
             else:
                 S.append(f"- {r.model}: H5a {_yes(r.h5a_supported)}, H5b {_yes(r.h5b_supported)}, H5c {_yes(r.h5c_supported)}. "
                          f"All three hold: **{_yes(r.all_three_hold)}**. R at the constrained level has a CI above 0: "
-                         f"{_yes(r.constrained_r_ci_above_0)}. Status of the tests: {r.status}.\n")
-        S.append("\nStatus: 'confirmatory' if both configurations of the model pass the comprehension gate at multipliers "
-                 f"{E.LOW} and {E.HIGH}; otherwise the H5 tests of that model are exploratory (prereg_exp5.md 6).\n")
+                         f"{_yes(r.constrained_r_ci_above_0)}. Status of the tests: {r.status}. Cells at {E.LOW} or {E.HIGH} flagged "
+                         f"for an invalid rate above 5%: {r.flagged_cells_1_6_or_4_8 or 'none'}.\n")
+        S.append(f"\nStatus (prereg_exp5.md 6): the H5 tests of a model are exploratory if, at multiplier {E.LOW} or {E.HIGH}, one "
+                 "of its configurations is below the comprehension gate or the manipulation check fails; 'not established' if a gate "
+                 "or the check has not been run; otherwise confirmatory. Agents of the pinned models (Qwen, gpt-oss) whose answer "
+                 "came from another provider are excluded from every estimate (counted under Data quality).\n")
 
     S += ["\n## Cells: mean contribution and shares at exactly 0, 10 and 20\n\n",
           md(show["cells"], {"model": "Model", "level": "Level", "multiplier": "Multiplier", "marginal_return": "Marginal return",
-                             "n": "n", "mean": "Mean", "share_0": "Share at 0", "share_10": "Share at 10", "share_20": "Share at 20"},
+                             "n": "n", "mean": "Mean", "share_0": "Share at 0", "share_10": "Share at 10", "share_20": "Share at 20",
+                             "flag_invalid_over_5pct": "Invalid > 5%", "gate_working": "Gate (working mode)"},
              ci={**_ci("mean"), **_ci("share_0", "95% CI "), **_ci("share_10", "95% CI  "), **_ci("share_20", "95% CI   ")}),
+          "\n'Invalid > 5%': the cell is flagged (prereg 8). 'Gate (working mode)': the comprehension gate of the cell's "
+          "configuration at its multiplier; a cell marked 'fail' is exploratory at that multiplier.\n",
           f"\n## Response to the incentive, per model and level\n\nR = mean at multiplier {E.HIGH} minus mean at multiplier {E.LOW}. "
           "Slope = least-squares slope of the contribution on the marginal return over the agents of the six cells "
           "(points per unit of marginal return; secondary).\n\n",
           md(show["response"], {"model": "Model", "level": "Level", "r": "R", "r_block_signs": "R: block signs",
                                 "r_same_sign_all_blocks": "R: same sign", "slope": "Slope", "slope_block_signs": "Slope: block signs",
-                                "slope_same_sign_all_blocks": "Slope: same sign"},
-             ci={**_ci("r"), **_ci("slope", "95% CI ")}),
+                                "slope_same_sign_all_blocks": "Slope: same sign", "flagged_multipliers": "Flagged cells (multiplier)",
+                                "slope_without_flagged": "Slope without flagged cells"},
+             ci={**_ci("r"), **_ci("slope", "95% CI "), **_ci("slope_without_flagged", "95% CI  ")}),
+          "\nThe slope without flagged cells leaves out the cells with an invalid rate above 5%; with no flagged cell it "
+          "equals the slope.\n",
           "\n## Difference between levels (constrained minus baseline), per model\n\n"
           "dR = R at the constrained level minus R at the baseline level. p: the level x multiplier interaction in "
           f"`contribution ~ level * (multiplier is {E.HIGH}) + block` on the cells at {E.LOW} and {E.HIGH}.\n\n",
@@ -217,7 +229,8 @@ def write_report(results: list[dict], out_dir: Path, n_boot: int = E.N_BOOT, see
                                         "d_slope_block_signs": "Block signs", "d_slope_same_sign_all_blocks": "Same sign"},
              nd=3, ci=_ci("d_slope")),
           "\nConditional slope (slope of an agent's 21-entry schedule on the others' average), cell means:\n\n",
-          md(show["cells"], {"model": "Model", "level": "Level", "multiplier": "Multiplier", "n": "n", "cond_slope": "Conditional slope"},
+          md(show["cells"], {"model": "Model", "level": "Level", "multiplier": "Multiplier", "n": "n", "cond_slope": "Conditional slope",
+                             "flag_invalid_over_5pct": "Invalid > 5%", "gate_working": "Gate (working mode)"},
              nd=3, ci=_ci("cond_slope"))]
 
     if "data_quality" in t:
@@ -225,7 +238,9 @@ def write_report(results: list[dict], out_dir: Path, n_boot: int = E.N_BOOT, see
         flagged = dq[dq.flag_invalid_over_5pct == True]  # noqa: E712
         S += ["\n## Data quality\n\n",
               md(dq, {"model": "Model", "cell": "Cell", "units_planned": "Planned", "units_done": "Done", "units_valid": "Valid",
-                      "agents_excluded_invalid": "Excluded (invalid, prereg 8)", "decision_calls": "Calls",
+                      "agents_excluded_invalid": "Excluded (invalid, prereg 8)",
+                      "agents_excluded_other_provider": "Excluded (other provider, pinned models)", "units_analysed": "Analysed",
+                      "decision_calls": "Calls",
                       "calls_parse_failed": "Unparseable answers", "invalid_rate": "Invalid rate", "flag_invalid_over_5pct": "> 5%",
                       "providers": "Providers", "calls_from_other_provider": "Calls from another provider (pinned models)",
                       "units_resumed_pass": "Units in a resumed pass", "failed_attempts": "Failed HTTP attempts"}, nd=3),
@@ -260,13 +275,16 @@ def write_report(results: list[dict], out_dir: Path, n_boot: int = E.N_BOOT, see
               f"Multiplier {E.LOW}: the gate run of 24 Nov 2026 on the frozen prompts (no new data). Other multipliers: the gate "
               "command with that multiplier.\n\n",
               md(c, {"multiplier": "Multiplier", "model": "Model", "configuration": "Configuration", "level": "Level", "mode": "Mode",
-                     "role": "Role of the mode", "n": "n", "correct": "Correct", "unparseable": "Unparseable", "accuracy": "Accuracy",
-                     "gate": f"Gate (working, >= {E.GATE:.2f})", "providers": "Providers"},
+                     "role": "Role of the mode", "n": "n", "complete": f"Complete ({gate_answers} answers)", "correct": "Correct",
+                     "unparseable": "Unparseable", "accuracy": "Accuracy", "gate": f"Gate (working, >= {E.GATE:.2f})",
+                     "providers": "Providers"},
                  ci={"accuracy": ("95% Wilson CI", "ci_lo", "ci_hi")}),
               f"\nConfigurations below the gate (exploratory at that multiplier): {len(below)}"
               + (f" ({'; '.join(below.configuration + ' at ' + below.multiplier)})" if len(below) else "") + ".\n",
               f"\nGate not run (no working-mode record): {len(missing)} of {len(E.CONFIGURATIONS) * len(E.MULTIPLIERS)}"
               + (f" ({'; '.join(missing)})" if missing else "") + ".\n",
+              f"\nGate incomplete (fewer than {gate_answers} answers; no gate result): "
+              f"{int((c[c['mode'] == 'working'].gate == 'incomplete').sum())}.\n",
               f"\nRecords left out: {left.get('other_provider', 0)} from a provider other than the pinned one; "
               f"{left.get('rerun_at_1.6_not_used', 0)} from a later run of the gate command at multiplier {E.LOW} "
               "(the frozen gate run is the one used there).\n"]
@@ -288,7 +306,10 @@ def main():
 
     def sha(p: Path) -> str:
         return hashlib.sha256(p.read_bytes()).hexdigest()
+    starts = load(RUN / "run_info.jsonl") if (RUN / "run_info.jsonl").exists() else []
     info = {"git_commit": git("rev-parse", "HEAD"),
+            # one entry per start of the driver: time, commit, and the key's limit, usage and remaining balance
+            "run_starts": starts,
             "tag": {"name": rx.REQUIRED_TAGS["exp5"], "commit": git("rev-parse", "-q", "--verify", f"{rx.REQUIRED_TAGS['exp5']}^{{commit}}")},
             "records": len(results),
             "code_sha256": {p: sha(ROOT / p) for p in ("scripts/run_exp5_analysis.py", "analysis/exp5.py", "configs/exp5.yaml",
