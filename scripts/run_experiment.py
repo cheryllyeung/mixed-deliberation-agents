@@ -172,6 +172,31 @@ def validate(cfg: dict):
             raise ValueError(f"cell {c['label']}: a replicate cell needs seed_offset >= {MIN_REPLICATE_SEED_OFFSET}")
 
 
+# An experiment listed here is run for real only when its tag exists and points at an ancestor of the current
+# commit (prereg_exp5.md 6). Dry runs (FakeModel, no API call) are always allowed.
+REQUIRED_TAGS = {"exp5": "exp5-frozen"}
+
+
+def required_tag_problem(experiment: str, root: Path | None = None) -> str | None:
+    """None if a real run of this experiment may start; otherwise the reason it may not."""
+    tag = REQUIRED_TAGS.get(experiment)
+    if tag is None:
+        return None
+    root = Path(root or ROOT)
+
+    def git(*a):
+        return subprocess.run(["git", *a], cwd=root, capture_output=True, text=True)
+    try:
+        at = git("rev-parse", "-q", "--verify", f"refs/tags/{tag}^{{commit}}")
+        if at.returncode != 0 or not at.stdout.strip():
+            return f"the tag {tag} does not exist"
+        if git("merge-base", "--is-ancestor", at.stdout.strip(), "HEAD").returncode != 0:
+            return f"the tag {tag} does not point at an ancestor of the current commit"
+    except Exception as e:  # noqa: BLE001
+        return f"the tag {tag} could not be checked ({e})"
+    return None
+
+
 # Seeds of a cell without seed_offset stay below this: unit seed0 is 10,000 x k (k < 1,000 units per cell),
 # a rerun adds 100,000 per attempt, and a call adds at most 100 x 10 + 3.
 MIN_REPLICATE_SEED_OFFSET = 10_000_000
@@ -460,6 +485,9 @@ class Runner:
         return None
 
     def run(self, units: list[Unit]) -> dict:
+        problem = None if self.dry_run else required_tag_problem(self.cfg["experiment"])
+        if problem:
+            raise RuntimeError(f"{self.cfg['experiment']} is not run: {problem}")
         done = self.done_ids()
         self.resumed, self.pass_started = bool(done), time.time()
         t0, ran, failed, not_run = time.time(), 0, 0, 0
@@ -574,6 +602,9 @@ def main():
         factory = (timed_fake_factory(a.simulate_latency, cfg) if a.simulate_latency
                    else lambda m: FakeModel(base=10, match_others=True))  # noqa: E731
     else:
+        problem = required_tag_problem(exp)
+        if problem:                         # checked before the key is loaded and before any call
+            sys.exit(f"{exp} is not run: {problem}. Only a dry run (--dry-run) is allowed until then.")
         from dotenv import load_dotenv
         load_dotenv(ROOT / ".env")
         out = Path(a.out or ROOT / "runs/main" / out_name)
