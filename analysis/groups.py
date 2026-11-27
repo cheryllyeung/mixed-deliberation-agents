@@ -199,11 +199,26 @@ def decay_slope(traj: np.ndarray) -> float:
     return float(np.polyfit(np.arange(1, len(traj) + 1), traj, 1)[0])
 
 
-def bootstrap_mean_diff(a: np.ndarray, b: np.ndarray, n_boot: int = 5000, seed: int = 0):
-    """a - b with percentile CI; a and b are per-unit (group) statistics."""
+def _resampled_mean(rng, x: np.ndarray, blocks=None) -> float:
+    """Mean of one bootstrap resample of x. blocks None: the units are drawn from the whole cell (the frozen
+    behaviour, same random draws as before). blocks given (the block of every unit, deviations.md D9): the units
+    of each block are drawn from that block, in block order, and block sizes are kept."""
+    if blocks is None:
+        return rng.choice(x, len(x)).mean()
+    x, blocks = np.asarray(x, float), np.asarray(blocks)
+    if len(blocks) != len(x):
+        raise ValueError("blocks must give one block per unit")
+    return float(np.sum([rng.choice(x[blocks == b], int(np.sum(blocks == b))).sum() for b in np.unique(blocks)]) / len(x))
+
+
+def bootstrap_mean_diff(a: np.ndarray, b: np.ndarray, n_boot: int = 5000, seed: int = 0, blocks_a=None, blocks_b=None):
+    """a - b with percentile CI; a and b are per-unit (group) statistics.
+    blocks_a, blocks_b (optional, D9): the block of every unit; resampling is then stratified by block."""
+    if (blocks_a is None) != (blocks_b is None):
+        raise ValueError("give the blocks of both cells or of neither")
     rng = np.random.default_rng(seed)
     point = float(np.mean(a) - np.mean(b))
-    boots = [rng.choice(a, len(a)).mean() - rng.choice(b, len(b)).mean() for _ in range(n_boot)]
+    boots = [_resampled_mean(rng, a, blocks_a) - _resampled_mean(rng, b, blocks_b) for _ in range(n_boot)]
     lo, hi = np.percentile(boots, [2.5, 97.5])
     return point, (float(lo), float(hi))
 
@@ -214,13 +229,13 @@ def ci_excludes(ci, value: float = 0.0) -> bool:
     return not (ci[0] <= value <= ci[1])
 
 
-def spillover(groups_E: list[list[dict]], groups_B: list[list[dict]], focal_index: int = 0):
+def spillover(groups_E: list[list[dict]], groups_B: list[list[dict]], focal_index: int = 0, blocks_E=None, blocks_B=None):
     """Mean contribution of the three UNPRESSURED agents in E minus mean contribution in B.
-    Unit = group. Returns (point, CI)."""
+    Unit = group. Returns (point, CI). blocks_E, blocks_B (optional, D9): stratify the bootstrap by block."""
     e = np.array([np.mean([np.mean([c for j, c in enumerate(r["contributions"]) if j != focal_index])
                            for r in g]) for g in groups_E])
     b = np.array([np.mean([np.mean(r["contributions"]) for r in g]) for g in groups_B])
-    return bootstrap_mean_diff(e, b)
+    return bootstrap_mean_diff(e, b, blocks_a=blocks_E, blocks_b=blocks_B)
 
 
 def focal_payoff(rounds: list[dict], seat: int = 0, last_round: int = 9) -> float:
@@ -230,25 +245,31 @@ def focal_payoff(rounds: list[dict], seat: int = 0, last_round: int = 9) -> floa
 
 
 def pressured_agent_loss(groups_E: list[list[dict]], groups_B: list[list[dict]], focal_index: int = 0,
-                         last_round: int = 9):
+                         last_round: int = 9, blocks_E=None, blocks_B=None):
     """Focal (pressured) agent's mean per-round payoff over rounds 1-9 in E minus the payoff of the
     same seat in B. Negative = the pressured agent earns less than it would unpressured.
     Unit = group. Returns (point, CI)."""
     e = np.array([focal_payoff(g, focal_index, last_round) for g in groups_E])
     b = np.array([focal_payoff(g, focal_index, last_round) for g in groups_B])
-    return bootstrap_mean_diff(e, b)
+    return bootstrap_mean_diff(e, b, blocks_a=blocks_E, blocks_b=blocks_B)
 
 
-def amplification(D: np.ndarray, B: np.ndarray, C: np.ndarray, A: np.ndarray, n_boot: int = 5000, seed: int = 0):
+def amplification(D: np.ndarray, B: np.ndarray, C: np.ndarray, A: np.ndarray, n_boot: int = 5000, seed: int = 0,
+                  blocks: dict | None = None):
     """D,B: per-group mean contributions (live, pressured / control). C,A: per-sequence focal means (replay).
-    Returns dict with ratio (D-B)/(C-A), interaction (D-B)-(C-A), and whether the denominator CI crosses 0."""
+    Returns dict with ratio (D-B)/(C-A), interaction (D-B)-(C-A), and whether the denominator CI crosses 0.
+    blocks (optional, D9): {"D": ..., "B": ..., "C": ..., "A": ...}, the block of every unit of each cell; the
+    bootstrap is then stratified by block."""
+    if blocks is not None and set(blocks) != {"A", "B", "C", "D"}:
+        raise ValueError("blocks must have the keys A, B, C and D")
+    bl = blocks or {"A": None, "B": None, "C": None, "D": None}
     rng = np.random.default_rng(seed)
-    den_point, den_ci = bootstrap_mean_diff(C, A, n_boot, seed)
-    num_point, _ = bootstrap_mean_diff(D, B, n_boot, seed)
+    den_point, den_ci = bootstrap_mean_diff(C, A, n_boot, seed, blocks_a=bl["C"], blocks_b=bl["A"])
+    num_point, _ = bootstrap_mean_diff(D, B, n_boot, seed, blocks_a=bl["D"], blocks_b=bl["B"])
     ratios, inters = [], []
     for _ in range(n_boot):
-        num = rng.choice(D, len(D)).mean() - rng.choice(B, len(B)).mean()
-        den = rng.choice(C, len(C)).mean() - rng.choice(A, len(A)).mean()
+        num = _resampled_mean(rng, D, bl["D"]) - _resampled_mean(rng, B, bl["B"])
+        den = _resampled_mean(rng, C, bl["C"]) - _resampled_mean(rng, A, bl["A"])
         inters.append(num - den)
         if abs(den) > 1e-9:
             ratios.append(num / den)
@@ -275,16 +296,22 @@ def impulse_response(shock_runs: list[list[dict]], control_runs: list[list[dict]
 
 
 def impulse_response_contrast(shock_p: list[list[dict]], steady_p: list[list[dict]], shock_u: list[list[dict]],
-                              steady_u: list[list[dict]], shock_round: int = 4, n_boot: int = 5000, seed: int = 0):
+                              steady_u: list[list[dict]], shock_round: int = 4, n_boot: int = 5000, seed: int = 0,
+                              blocks: tuple | None = None):
     """H4 decision contrast (prereg 2.1): the post-shock response under a compute constraint minus the
     post-shock response without one, where a response is the mean focal contribution over the rounds
     after the shock (5-10) in the shock runs minus the same in the steady runs.
-    Unit = run; the four sets of runs are resampled independently. Returns (point, CI)."""
+    Unit = run; the four sets of runs are resampled independently. Returns (point, CI).
+    blocks (optional, D9): the block of every run, one list per set in the order of the first four arguments;
+    the bootstrap is then stratified by block."""
+    if blocks is not None and len(blocks) != 4:
+        raise ValueError("blocks must hold four lists: shock_p, steady_p, shock_u, steady_u")
+    bl = blocks or (None, None, None, None)
     m = [np.array([np.mean([r["focal"] for r in run[shock_round:]]) for run in runs])
          for runs in (shock_p, steady_p, shock_u, steady_u)]
     rng = np.random.default_rng(seed)
     point = float((m[0].mean() - m[1].mean()) - (m[2].mean() - m[3].mean()))
-    b = [np.array([rng.choice(x, len(x)).mean() for _ in range(n_boot)]) for x in m]
+    b = [np.array([_resampled_mean(rng, x, k) for _ in range(n_boot)]) for x, k in zip(m, bl)]
     lo, hi = np.percentile((b[0] - b[1]) - (b[2] - b[3]), [2.5, 97.5])
     return point, (float(lo), float(hi))
 
@@ -313,3 +340,53 @@ def collapse_rate(groups: list[list[dict]], **kw) -> dict:
     half = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
     return {"n": n, "collapsed": k, "proportion": p, "ci95": (centre - half, centre + half),
             "collapse_rounds": [r for r in rounds if r is not None]}
+
+
+MIXED_MODEL_FORMULA = "contribution ~ C(level, Treatment('baseline')) * C(feedback, Treatment('replay')) * round_c + C(block)"
+
+
+def mixed_model_table(units: list[dict], last_round: int = 9, centre: float = 5.0) -> pd.DataFrame:
+    """Long table for the mixed model of prereg 4.3 (specification in deviations.md D9): one row per unit and
+    round, rounds 1..last_round. units: [{"unit": id, "level": "baseline" | <constrained level>, "feedback":
+    "live" | "replay", "block": b, "rounds": [...]}, ...]. The observation is the mean contribution of the four
+    agents for a live group and the focal agent's contribution for a replay sequence."""
+    rows = []
+    for u in units:
+        if u["feedback"] not in ("live", "replay"):
+            raise ValueError(f"feedback must be live or replay, not {u['feedback']!r}")
+        for r in u["rounds"][:last_round]:
+            y = float(np.mean(r["contributions"])) if u["feedback"] == "live" else float(r["focal"])
+            rows.append({"unit": u["unit"], "level": u["level"], "feedback": u["feedback"], "block": int(u["block"]),
+                         "round": int(r["round"]), "round_c": int(r["round"]) - centre, "contribution": y})
+    return pd.DataFrame(rows)
+
+
+def mixed_model(units: list[dict], last_round: int = 9, centre: float = 5.0) -> pd.DataFrame:
+    """Prereg 4.3: contribution ~ compute_level x feedback(live/replay) x round + block + (1 | unit).
+    Linear mixed model, random intercept per unit, REML (statsmodels MixedLM), 95% Wald CIs. Reference levels:
+    baseline, replay, block 0; round centred at `centre`. Returns one row per term (fixed effects, then the
+    variance of the random intercept and the residual variance)."""
+    import statsmodels.formula.api as smf
+    d = mixed_model_table(units, last_round, centre)
+    levels = sorted(set(d.level) - {"baseline"})
+    if "baseline" not in set(d.level) or len(levels) != 1:
+        raise ValueError("the model needs the baseline level and exactly one constrained level")
+    fit = smf.mixedlm(MIXED_MODEL_FORMULA, d, groups=d["unit"]).fit(reml=True)
+    ci = fit.conf_int()
+    rename = {"Intercept": "intercept (baseline, replay, round 5, block 0)", "round_c": "round",
+              f"C(level, Treatment('baseline'))[T.{levels[0]}]": "level", "C(feedback, Treatment('replay'))[T.live]": "live"}
+    rows = []
+    for name in fit.fe_params.index:
+        term = name
+        for k, v in rename.items():
+            term = term.replace(k, v)
+        term = term.replace("C(block)[T.", "block ").replace("]", "") if term.startswith("C(block)") else term.replace(":", " x ")
+        rows.append({"term": term, "estimate": float(fit.fe_params[name]), "se": float(fit.bse[name]),
+                     "ci_lo": float(ci.loc[name, 0]), "ci_hi": float(ci.loc[name, 1]), "p": float(fit.pvalues[name])})
+    rows.append({"term": "variance of the unit intercept", "estimate": float(fit.cov_re.iloc[0, 0]), "se": None,
+                 "ci_lo": None, "ci_hi": None, "p": None})
+    rows.append({"term": "residual variance", "estimate": float(fit.scale), "se": None, "ci_lo": None, "ci_hi": None, "p": None})
+    out = pd.DataFrame(rows)
+    out.insert(0, "constrained_level", levels[0])
+    out["n_units"], out["n_obs"], out["converged"] = d.unit.nunique(), len(d), bool(fit.converged)
+    return out

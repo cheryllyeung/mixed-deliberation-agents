@@ -413,25 +413,37 @@ def payoff_gap(g):
     return G.focal_payoff(g, 0) - float(np.mean([G.focal_payoff(g, j) for j in (1, 2, 3)]))
 
 
-def contrasts(cells: dict, blocks: dict | None, level: str) -> pd.DataFrame:
+def contrasts(cells: dict, blocks: dict | None, level: str, strat_blocks: dict | None = None) -> pd.DataFrame:
     """The group-level contrasts for one set of nine cells given by role (A, B, C, D, E, shock_p, steady_p,
     shock_u, steady_u). Estimators: analysis.groups, default arguments. blocks: role -> block of each unit, for the
-    per-block point estimates and F2; None where the cells do not share blocks."""
-    def est(c):
+    per-block point estimates and F2; None where the cells do not share blocks.
+    strat_blocks (deviations.md D9): role -> block of each unit; if given, the bootstrap of every quantity is
+    stratified by block. Without it the estimators run with their default arguments, as frozen."""
+    def est(c, sb=None):
         first9 = {k: [g[:9] for g in c[k]] for k in ("B", "E")}
-        sp, sp_ci = G.spillover(first9["E"], first9["B"])
         A, B, C, D = (np.array([r19_focal(g) for g in c["A"]]), np.array([r19_group(g) for g in c["B"]]),
                       np.array([r19_focal(g) for g in c["C"]]), np.array([r19_group(g) for g in c["D"]]))
-        amp = G.amplification(D, B, C, A)
-        live, live_ci = G.bootstrap_mean_diff(D, B)
-        h4, h4_ci = G.impulse_response_contrast(c["shock_p"], c["steady_p"], c["shock_u"], c["steady_u"])
-        loss, loss_ci = G.pressured_agent_loss(c["E"], c["B"])
         gap = {k: np.array([payoff_gap(g) for g in c[k]]) for k in ("B", "D", "E")}
-        ge, ge_ci = G.bootstrap_mean_diff(gap["E"], gap["B"])
-        gd, gd_ci = G.bootstrap_mean_diff(gap["D"], gap["B"])
+        if sb is None:
+            sp, sp_ci = G.spillover(first9["E"], first9["B"])
+            amp = G.amplification(D, B, C, A)
+            live, live_ci = G.bootstrap_mean_diff(D, B)
+            h4, h4_ci = G.impulse_response_contrast(c["shock_p"], c["steady_p"], c["shock_u"], c["steady_u"])
+            loss, loss_ci = G.pressured_agent_loss(c["E"], c["B"])
+            ge, ge_ci = G.bootstrap_mean_diff(gap["E"], gap["B"])
+            gd, gd_ci = G.bootstrap_mean_diff(gap["D"], gap["B"])
+        else:
+            sp, sp_ci = G.spillover(first9["E"], first9["B"], blocks_E=sb["E"], blocks_B=sb["B"])
+            amp = G.amplification(D, B, C, A, blocks={k: sb[k] for k in "ABCD"})
+            live, live_ci = G.bootstrap_mean_diff(D, B, blocks_a=sb["D"], blocks_b=sb["B"])
+            h4, h4_ci = G.impulse_response_contrast(c["shock_p"], c["steady_p"], c["shock_u"], c["steady_u"],
+                                                    blocks=(sb["shock_p"], sb["steady_p"], sb["shock_u"], sb["steady_u"]))
+            loss, loss_ci = G.pressured_agent_loss(c["E"], c["B"], blocks_E=sb["E"], blocks_B=sb["B"])
+            ge, ge_ci = G.bootstrap_mean_diff(gap["E"], gap["B"], blocks_a=sb["E"], blocks_b=sb["B"])
+            gd, gd_ci = G.bootstrap_mean_diff(gap["D"], gap["B"], blocks_a=sb["D"], blocks_b=sb["B"])
         return dict(spillover=(sp, sp_ci), amp=amp, live=(live, live_ci), h4=(h4, h4_ci), loss=(loss, loss_ci),
                     gap_E=(ge, ge_ci), gap_D=(gd, gd_ci))
-    full = est(cells)
+    full = est(cells, strat_blocks)
     per = []
     if blocks is not None:
         for b in (0, 1, 2):
@@ -488,6 +500,31 @@ def contrasts(cells: dict, blocks: dict | None, level: str) -> pd.DataFrame:
             pb(lambda p: p["gap_D"][0]), ("D", "B"), "secondary; uncorrected CI"),
     ]
     return pd.DataFrame(rows)
+
+
+def side_by_side(frozen: pd.DataFrame, strat: pd.DataFrame, label: str) -> pd.DataFrame:
+    """D9: the frozen-code bootstrap next to the block-stratified bootstrap, one row per quantity."""
+    rows = []
+    for (_, f), (_, t) in zip(frozen.iterrows(), strat.iterrows()):
+        assert f.quantity == t.quantity
+        reported = f.status != "not reported", t.status != "not reported"
+        row = dict(contrast_set=label, quantity=f.quantity, n=f.n,
+                   status_frozen=f.status, status_stratified=t.status,
+                   estimate=f.estimate if reported[0] else (t.estimate if reported[1] else None),
+                   null_value=f.null_value if reported[0] else (t.null_value if reported[1] else None),
+                   ci_lo_frozen=f.ci_lo if reported[0] else None, ci_hi_frozen=f.ci_hi if reported[0] else None,
+                   ci_lo_stratified=t.ci_lo if reported[1] else None, ci_hi_stratified=t.ci_hi if reported[1] else None,
+                   ci_excludes_null_frozen=bool(f.ci_excludes_null) if reported[0] else None,
+                   ci_excludes_null_stratified=bool(t.ci_excludes_null) if reported[1] else None)
+        row["verdict_differs"] = (reported[0] != reported[1]) or (reported[0] and row["ci_excludes_null_frozen"] != row["ci_excludes_null_stratified"])
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def mixed_units(records: list[dict], cells: dict) -> list[dict]:
+    """Units for analysis.groups.mixed_model. cells: {label: (level, feedback)}."""
+    return [dict(unit=r["unit_id"], level=cells[r["label"]][0], feedback=cells[r["label"]][1], block=int(r["block"]), rounds=r["rounds"])
+            for r in sorted(records, key=lambda r: (r["label"], int(r["k"]))) if r["label"] in cells]
 
 
 def with_blocks(records: list[dict], roles: dict, **options):
@@ -726,6 +763,29 @@ def main():
     save(e_con, "e_exp3_secondary_contrasts")
     save(stab, "e_exp3_day_stability")
 
+    # ---------------- D9: block-stratified bootstrap, side by side; mixed model of prereg 4.3
+    strat = [side_by_side(d_main, contrasts(pc, pb, "severe", strat_blocks=pb), "severe, primary cells")]
+    for controls, name in (("concurrent", "moderate, concurrent replicate controls (27 Nov)"),
+                           ("primary_day", "moderate, primary-day controls (26 Nov), sensitivity")):
+        sc = G.secondary_cells(all3, controls=controls)
+        roles = {**G.SECONDARY_TREATED, **G.SECONDARY_CONTROLS[controls]}
+        bl = {k: labelled[v][1] for k, v in roles.items()}
+        frozen = e_rows[0 if controls == "concurrent" else 1]
+        strat.append(side_by_side(frozen, contrasts(sc, None, "moderate", strat_blocks=bl), name))
+    d9 = pd.concat(strat, ignore_index=True)
+    moderate = d9.contrast_set.str.startswith("moderate")          # every moderate-level result is secondary (D8)
+    for col in ("status_frozen", "status_stratified"):
+        d9.loc[moderate, col] = d9.loc[moderate, col].replace({"confirmatory": "secondary", "component": "secondary",
+                                                                "reported alongside": "secondary"})
+    mm = G.mixed_model(mixed_units(prim, {"A_replay_unpressured": ("baseline", "replay"), "B_live_none": ("baseline", "live"),
+                                          "C_replay_severe": ("severe", "replay"), "D_live_all_severe": ("severe", "live")}))
+    mm_mod = G.mixed_model(mixed_units(results["exp3_secondary"], {
+        "A_replay_unpressured_rep": ("baseline", "replay"), "B_live_none_rep": ("baseline", "live"),
+        "C_replay_moderate": ("moderate", "replay"), "D_live_all_moderate": ("moderate", "live")}))
+    save(d9, "d9_exp3_stratified_bootstrap")
+    save(mm, "d9_exp3_mixed_model_severe")
+    save(mm_mod, "d9_exp3_mixed_model_moderate")
+
     # ---------------- f. failure tests F2 (confirmatory rows) and the Exp. 4 gate
     f2_rows = [dict(experiment="exp2", hypothesis={"compute": "H1a" if r.outcome == "unconditional" else "H1b", "urgency": "H1c"}[r.channel],
                     model=r.model, contrast=f"{r.label} - {r.control}", outcome=r.outcome, effect=r["diff"],
@@ -785,8 +845,9 @@ def main():
              "- Estimators are the frozen functions of `analysis/` with default arguments. The Exp. 2 estimator "
              "(`analysis.individual.pressure_effects`) resamples within block. The Exp. 3 estimators (`analysis.groups.spillover`, "
              "`amplification`, `impulse_response_contrast`, `pressured_agent_loss`, `bootstrap_mean_diff`) resample units without "
-             "stratifying by block, although prereg 3.5 says bootstrap resampling is stratified by block. The frozen functions were "
-             "used as they are and were not changed.\n"
+             "stratifying by block, although prereg 3.5 says bootstrap resampling is stratified by block. The frozen-code results "
+             "are the reported ones. Deviations D9 adds a block-stratified version of every Exp. 3 quantity; both are shown side "
+             "by side in sections d and e, with a column that says whether the verdict differs.\n"
              "- Descriptive cell means (no frozen function) use a bootstrap stratified by block, defined in the script.\n"
              "- Per-block values are point estimates within each design block.\n"
              "- F2 uses the sample SD (n - 1) of the three per-block estimates. For the amplification ratio the effect is taken "
@@ -921,6 +982,21 @@ def main():
         "analysis": "Analysis", "quantity": "Quantity", "status": "Status", "n": "n per cell", "estimate": "Estimate", "ci_lo": "CI lo",
         "ci_hi": "CI hi", "null_value": "Null", "ci_excludes_null": "CI excludes null", "decided_by": "Decided by"}, nd=3))
     S.append(f"\nUnits with an imputed decision in the primary cells: {len(imputed_ids)}.\n")
+    D9_COLS = {"quantity": "Quantity", "n": "n per cell", "estimate": "Estimate", "null_value": "Null", "ci_lo_frozen": "CI lo, frozen code",
+               "ci_hi_frozen": "CI hi, frozen code", "ci_excludes_null_frozen": "Excludes null, frozen code",
+               "ci_lo_stratified": "CI lo, stratified", "ci_hi_stratified": "CI hi, stratified",
+               "ci_excludes_null_stratified": "Excludes null, stratified", "verdict_differs": "Verdict differs"}
+    MM_COLS = {"term": "Term", "estimate": "Estimate", "se": "SE", "ci_lo": "CI lo", "ci_hi": "CI hi", "p": "p", "n_units": "Units",
+               "n_obs": "Observations", "converged": "Converged"}
+    S.append("\n### Block-stratified bootstrap next to the frozen-code bootstrap (deviations D9)\n\nAdded after the confirmatory "
+             "results were inspected. The frozen-code CIs are the reported ones. Point estimates are the same in both versions.\n\n" +
+             md(d9[d9.contrast_set.str.startswith("severe")], D9_COLS, nd=3))
+    S.append(f"\nRows whose verdict differs between the two versions, severe level: "
+             f"{int(d9[d9.contrast_set.str.startswith('severe')].verdict_differs.sum())}.\n")
+    S.append("\n### Secondary: mixed model of prereg 4.3 (specification fixed in deviations D9, after the confirmatory results)\n\n"
+             "`contribution ~ level x feedback x round + block + (1 | unit)`, cells A, B, C and D, rounds 1-9, one observation per unit "
+             "and round (group mean for live, focal agent for replay). 'level' is severe against baseline, 'live' is live against "
+             "replay, round is centred at round 5. REML, 95% Wald CIs.\n\n" + md(mm, MM_COLS, nd=3))
 
     S.append("\n## e. Exp. 3 secondary (D8): moderate level\n\nAll results in this section are secondary: uncorrected 95% CIs, "
              "no confirmatory verdict.\n\n### Against the concurrent replicate controls (27 Nov)\n\n")
@@ -934,6 +1010,13 @@ def main():
         "diff_replicate_minus_primary": "Diff", "ci_lo": "CI lo", "ci_hi": "CI hi", "ci_excludes_0": "CI excludes 0"}, nd=3))
     S.append("\nStatistic per unit: round 1-9 mean for A and B; mean focal contribution over rounds 5-10 for shock and steady. "
              "A is compared on the same 30 sequences.\n")
+    for key in ("moderate, concurrent", "moderate, primary-day"):
+        part = d9[d9.contrast_set.str.startswith(key)]
+        S.append(f"\n### Block-stratified bootstrap (deviations D9): {part.contrast_set.iloc[0]}\n\n" + md(part, D9_COLS, nd=3))
+        S.append(f"\nRows whose verdict differs between the two versions: {int(part.verdict_differs.sum())}.\n")
+    S.append("\n### Mixed model of prereg 4.3 at the moderate level, cells of 27 Nov (deviations D9)\n\n"
+             "Same specification as in section d; 'level' is moderate against baseline; cells A replicate, B replicate, "
+             "C moderate, D moderate.\n\n" + md(mm_mod, MM_COLS, nd=3))
 
     S.append("\n## f. Failure tests and the Exp. 4 gate\n\n### F2: block stability of every confirmatory effect\n\n" + md(f2t, {
         "experiment": "Exp.", "hypothesis": "Hypothesis", "model": "Model", "contrast": "Contrast", "outcome": "Outcome", "effect": "Effect",
@@ -962,6 +1045,8 @@ def main():
         "git_commit": git("rev-parse", "HEAD"),
         "frozen_tag": {"name": "v1.0-frozen", "commit": git("rev-parse", "v1.0-frozen^{commit}")},
         "code_sha256": {p: sha(ROOT / p) for p in ("scripts/run_analysis.py", "analysis/individual.py", "analysis/groups.py", "analysis/types.py")},
+        "analysis_code_at_first_run": "commit 8569145; deviations.md D9 added the stratified option and the mixed model afterwards",
+        "mixed_model": {"package": "statsmodels MixedLM", "method": "REML", "formula": G.MIXED_MODEL_FORMULA, "rounds": "1-9", "round_centre": 5},
         "python": platform.python_version(),
         "packages": {"numpy": np.__version__, "pandas": pd.__version__, "scipy": scipy.__version__,
                      "statsmodels": statsmodels.__version__, "matplotlib": matplotlib.__version__},
