@@ -310,31 +310,44 @@ def _pilot(monkeypatch, tmp_path):
     return pilot
 
 
+class Knows:
+    """Answers every question from the key of the multiplier in the rules it is shown."""
+    provider = "fake"
+
+    def __init__(self):
+        self.calls = 0
+
+    def complete(self, system, user, **kw):
+        self.calls += 1
+        m = next(k for k in MULTIPLIERS if system == rules(multiplier=k))
+        q = user.split("\n")[0]
+        a = next(x["a"] for x in comprehension.questions(m) if x["q"] == q)
+        return types.SimpleNamespace(text=f'calc\n{{"answer": {a}}}', reasoning_tokens=0, output_tokens=5, latency_ms=0.0,
+                                     provider=self.provider, reasoning_text=None, reasoning_is_summary=None)
+
+
+def gate_args(mult, n=None, model="fake/m", **kw):
+    return types.SimpleNamespace(**{"model": model, "n": n, "budget": 0, "mode": "working", "condition": "control",
+                                    "multiplier": mult, **kw})
+
+
 def test_gate_command_takes_a_multiplier(tmp_path, monkeypatch):
     pilot = _pilot(monkeypatch, tmp_path)
-
-    class Knows:
-        """Answers every question from the key of the multiplier in the rules it is shown."""
-        def complete(self, system, user, **kw):
-            m = next(k for k in MULTIPLIERS if system == rules(multiplier=k))
-            q = user.split("\n")[0]
-            a = next(x["a"] for x in comprehension.questions(m) if x["q"] == q)
-            return types.SimpleNamespace(text=f'calc\n{{"answer": {a}}}', reasoning_tokens=0, output_tokens=5, latency_ms=0.0,
-                                         provider="fake", reasoning_text=None, reasoning_is_summary=None)
-    monkeypatch.setattr(pilot, "client", lambda model: Knows())
-
-    def run(mult):
-        pilot.cmd_comprehension(types.SimpleNamespace(model="fake/m", n=2, budget=0, mode="working", condition="control", multiplier=mult))
+    monkeypatch.setattr(pilot, "exp5_gate_problem", lambda: None)
+    model = Knows()
+    monkeypatch.setattr(pilot, "client", lambda name: model)
     for m in MULTIPLIERS:
-        run(m)
+        pilot.cmd_comprehension(gate_args(m, n=2 if m == 1.6 else None))        # 1.6 is the frozen command: any n
     recs = records(tmp_path / "comprehension_fake_m.jsonl")
-    assert len(recs) == 6 * 20 and all(r["correct"] for r in recs)
+    assert len(recs) == 5 * 100 + 20 and all(r["correct"] for r in recs)
     for m in MULTIPLIERS:
         mine = [r for r in recs if r["multiplier"] == m]
-        assert len(mine) == 20 and all(r["prompt_system"] == rules(multiplier=m) for r in mine)
+        assert all(r["prompt_system"] == rules(multiplier=m) for r in mine)
         assert [r["expected"] for r in mine[:10]] == comprehension.expected_answers(m)
         want = "comprehension_working_budget_0" + ("" if m == 1.6 else f"_mult_{m}")
         assert {r["run_id"] for r in mine} == {want}
+        if m != 1.6:        # the Exp. 5 gate: 10 passes of the 10 questions, each pass and question once
+            assert sorted((r["seed"], r["question_id"]) for r in mine) == [(i, q) for i in range(10) for q in range(10)]
     # a model that answers with the 1.6 key fails at another multiplier: the key in use is the multiplier's own
     frozen = {q["q"]: q["a"] for q in comprehension.questions(1.6)}
 
@@ -343,11 +356,96 @@ def test_gate_command_takes_a_multiplier(tmp_path, monkeypatch):
             r = super().complete(system, user, **kw)
             r.text = f'{{"answer": {frozen[user.split(chr(10))[0]]}}}'
             return r
-    monkeypatch.setattr(pilot, "client", lambda model: Stuck())
+    monkeypatch.setattr(pilot, "client", lambda name: Stuck())
     monkeypatch.setattr(pilot, "RUNS", tmp_path / "stuck")
-    run(4.8)
+    pilot.cmd_comprehension(gate_args(4.8))
     got = records(tmp_path / "stuck" / "comprehension_fake_m.jsonl")
-    assert sum(r["correct"] for r in got) == 2 * 3          # only Q1, Q6 and Q9 have the same answer at 1.6 and 4.8
+    assert sum(r["correct"] for r in got) == 10 * 3         # only Q1, Q6 and Q9 have the same answer at 1.6 and 4.8
+
+
+def test_gate_is_resumed_to_exactly_100_answers_and_never_run_twice(tmp_path, monkeypatch):
+    pilot = _pilot(monkeypatch, tmp_path)
+    monkeypatch.setattr(pilot, "exp5_gate_problem", lambda: None)
+
+    class Dies(Knows):
+        def complete(self, system, user, **kw):
+            if self.calls == 37:
+                raise ConnectionError("lost")
+            return super().complete(system, user, **kw)
+    first = Dies()
+    monkeypatch.setattr(pilot, "client", lambda name: first)
+    with pytest.raises(ConnectionError):
+        pilot.cmd_comprehension(gate_args(2.4))
+    log = tmp_path / "comprehension_fake_m.jsonl"
+    assert len(records(log)) == 37
+    second = Knows()
+    monkeypatch.setattr(pilot, "client", lambda name: second)
+    pilot.cmd_comprehension(gate_args(2.4))                              # resumed: only the 63 missing answers
+    recs = records(log)
+    assert second.calls == 63 and len(recs) == 100
+    assert sorted((r["seed"], r["question_id"]) for r in recs) == [(i, q) for i in range(10) for q in range(10)]
+    third = Knows()
+    monkeypatch.setattr(pilot, "client", lambda name: third)
+    with pytest.raises(SystemExit, match="already has its 100 answers"):
+        pilot.cmd_comprehension(gate_args(2.4))                          # a second full run is refused
+    assert third.calls == 0 and len(records(log)) == 100
+    pilot.cmd_comprehension(gate_args(2.4, mode="direct"))               # another mode is its own gate
+    pilot.cmd_comprehension(gate_args(3.2))                              # and so is another multiplier
+    assert third.calls == 200 and len(records(log)) == 300
+    for bad in (gate_args(0.8, n=5), gate_args(0.8, n=20), gate_args(0.8, condition="threat_1")):
+        with pytest.raises(SystemExit, match="10 passes of the 10 questions"):
+            pilot.cmd_comprehension(bad)
+    monkeypatch.setattr(pilot, "PROVIDER", "DeepInfra")
+    with pytest.raises(SystemExit, match="no --provider"):
+        pilot.cmd_comprehension(gate_args(0.8))
+    assert third.calls == 200
+    # the report reads the finished gates as complete, and would refuse pooled answers
+    table = E.comprehension_table([dict(r, model=QWEN) for r in records(log)])
+    assert set(table.n) == {100} and table.complete.all() and len(table) == 3
+    with pytest.raises(ValueError, match="never pooled"):
+        E.comprehension_table([dict(r, model=QWEN) for r in records(log) + records(log)[:1]])
+
+
+def test_gate_answers_from_another_provider_do_not_count_and_are_replaced(tmp_path, monkeypatch):
+    pilot = _pilot(monkeypatch, tmp_path)
+    monkeypatch.setattr(pilot, "exp5_gate_problem", lambda: None)
+
+    class Wanders(Knows):
+        def complete(self, system, user, **kw):
+            r = super().complete(system, user, **kw)
+            r.provider = "NextBit" if self.calls <= 4 else "DeepInfra"
+            return r
+    model = Wanders()
+    monkeypatch.setattr(pilot, "client", lambda name: model)
+    pilot.cmd_comprehension(gate_args(4.8, model=QWEN))
+    log = tmp_path / "comprehension_qwen_qwen3-14b.jsonl"
+    assert len(records(log)) == 100 and sum(r["provider"] == "DeepInfra" for r in records(log)) == 96
+    pilot.cmd_comprehension(gate_args(4.8, model=QWEN))                  # asks again only the 4 that did not count
+    recs = records(log)
+    assert model.calls == 104 and len(recs) == 104
+    pinned = [r for r in recs if r["provider"] == "DeepInfra"]
+    assert sorted((r["seed"], r["question_id"]) for r in pinned) == [(i, q) for i in range(10) for q in range(10)]
+    with pytest.raises(SystemExit, match="already has its 100 answers"):
+        pilot.cmd_comprehension(gate_args(4.8, model=QWEN))
+
+
+def test_gate_needs_the_tag_and_unchanged_frozen_files(tmp_path, monkeypatch):
+    pilot = _pilot(monkeypatch, tmp_path)
+    repo = tmp_path / "r"
+    _repo(repo)
+    monkeypatch.setattr(rx, "ROOT", repo)                 # a repository without the tag
+    model = Knows()
+    monkeypatch.setattr(pilot, "client", lambda name: model)
+    with pytest.raises(SystemExit, match="the Exp. 5 gate is not run: the tag exp5-frozen does not exist"):
+        pilot.cmd_comprehension(gate_args(4.8))
+    assert model.calls == 0 and not (tmp_path / "comprehension_fake_m.jsonl").exists()
+    pilot.cmd_comprehension(gate_args(1.6, n=1))          # the frozen gate command is not affected
+    assert model.calls == 10
+    (repo / "runs.log").write_text("x")
+    _git(repo, "add", "runs.log"); _git(repo, "commit", "-q", "-m", "log"); _git(repo, "tag", "exp5-frozen")
+    (repo / "runs.log").write_text("a tracked log that the gate has written to")      # the tree is not clean
+    pilot.cmd_comprehension(gate_args(4.8))               # the gate does not need a clean tree
+    assert model.calls == 110
 
 
 # ------------------------------------------------------------------ the Exp. 5 estimator
@@ -540,7 +638,9 @@ def test_verdicts_when_the_default_reading_holds():
         assert r.role == "confirmatory" and r.h5a_r_baseline == 8 and r.h5b_d_r == -8 and r.h5c_r_constrained == 0
         assert r.h5a_supported is True and r.h5b_supported is True and r.h5c_supported is True and r.all_three_hold is True
         assert r.constrained_r_ci_above_0 is False and r.h5a_block_signs == "+ + +" and r.h5b_block_signs == "- - -"
-        assert r.h5c_bound == 2.0 and r.status.startswith("gate not run")
+        assert r.h5c_bound == 2.0 and r.flagged_cells_1_6_or_4_8 == ""
+        assert r.status == ("not established: gate not run at 1.6 baseline, 1.6 constrained, 4.8 baseline, 4.8 constrained; "
+                            "manipulation check not run at 1.6, 4.8")
     g = v[GPT]
     assert g.role == "secondary" and g.h5a_r_baseline == 8 and g.h5b_d_r == -8          # estimates, with CIs
     assert g.h5a_supported is None and g.h5b_supported is None and g.h5c_supported is None and g.all_three_hold is None
@@ -610,7 +710,13 @@ def gate_table(below=(), missing=()):
                     wrong = (mode == "working" and (model, budget, m) in below and i < 2) or (mode == "direct" and i < 5)
                     recs.append({"model": model, "reasoning_budget": budget, "mode": mode, "multiplier": m,
                                  "correct": not wrong, "parsed": None if (wrong and i == 0) else 1, "provider": "p"})
-    return E.comprehension_table(recs)
+    return E.comprehension_table(recs, expected_n=10)
+
+
+def check_table(fail=()):
+    """Synthetic manipulation-check table for the confirmatory models; `fail`: {(model, multiplier)}."""
+    return pd.DataFrame([{"model": model, "multiplier": m, "result": "fail" if (model, m) in fail else "pass"}
+                         for model in (HAIKU, QWEN) for m in MULTIPLIERS])
 
 
 def test_comprehension_table_and_the_status_it_gives_the_h5_tests():
@@ -634,9 +740,109 @@ def test_comprehension_table_and_the_status_it_gives_the_h5_tests():
     assert E.gate_status(None) == {m: "gate not run at 1.6 baseline, 1.6 constrained, 4.8 baseline, 4.8 constrained" for m in (HAIKU, QWEN)}
     v = verdicts(lambda model, level, m, b: (6 + (8 if m == 4.8 else 0)) if level == "baseline" else 10,
                  gate=gate_table(below={(HAIKU, 0, 4.8)}))
-    assert v[HAIKU].status.startswith("exploratory") and v[QWEN].status == "confirmatory"
+    assert v[HAIKU].status == "exploratory (gate below 0.90 at 4.8 constrained)"
+    assert v[QWEN].status == "not established: manipulation check not run at 1.6, 4.8"
     with pytest.raises(ValueError):
         E.comprehension_table([{"model": HAIKU, "reasoning_budget": 1024, "mode": "working", "multiplier": 1.6, "correct": True}])
+    # a gate is one run of the expected number of answers: fewer is incomplete, more is refused
+    assert comp.complete.all()
+    short = E.comprehension_table([{"model": QWEN, "reasoning_budget": 0, "mode": "working", "multiplier": 4.8, "correct": True,
+                                    "parsed": 1}] * 7, expected_n=10)
+    assert short.gate.item() == "incomplete" and not short.complete.item() and short.n.item() == 7
+    full = gate_table(missing={(QWEN, 0, 4.8)})
+    assert E.gate_status(pd.concat([full, short]))[QWEN] == "gate not run at 4.8 constrained (incomplete)"
+    with pytest.raises(ValueError, match="never pooled"):
+        E.comprehension_table([{"model": QWEN, "reasoning_budget": 0, "mode": "working", "multiplier": 4.8, "correct": True,
+                                "parsed": 1}] * 11, expected_n=10)
+    with pytest.raises(ValueError, match="never pooled"):
+        E.comprehension_table([{"model": QWEN, "reasoning_budget": 0, "mode": "working", "multiplier": 4.8, "correct": True,
+                                "parsed": 1, "seed": 0, "question_id": 3}] * 2, expected_n=10)
+    assert E.GATE_ANSWERS == 100 and (E.GATE_PASSES, E.GATE_QUESTIONS) == (10, 10)
+
+
+def test_status_of_the_h5_tests_uses_the_gate_and_the_manipulation_check_at_1_6_and_4_8():
+    gate, ok = gate_table(), check_table()
+    assert E.manipulation_status(ok) == {HAIKU: "pass", QWEN: "pass"}
+    assert E.test_status(HAIKU, gate, ok) == "confirmatory" and E.test_status(QWEN, gate, ok) == "confirmatory"
+    # the check fails at 4.8 for Qwen: its H5 tests are exploratory; Haiku is not affected
+    bad = check_table(fail={(QWEN, 4.8)})
+    assert E.manipulation_status(bad) == {HAIKU: "pass", QWEN: "fail at 4.8"}
+    assert E.test_status(QWEN, gate, bad) == "exploratory (manipulation check failed at 4.8)" and E.test_status(HAIKU, gate, bad) == "confirmatory"
+    # a failure at another multiplier does not change the status
+    assert E.test_status(QWEN, gate, check_table(fail={(QWEN, 0.8), (QWEN, 3.2)})) == "confirmatory"
+    # both reasons are named; a reason for 'exploratory' comes before anything that has not been run
+    both = E.test_status(HAIKU, gate_table(below={(HAIKU, 8000, 1.6)}), check_table(fail={(HAIKU, 1.6), (HAIKU, 4.8)}))
+    assert both == "exploratory (gate below 0.90 at 1.6 baseline; manipulation check failed at 1.6, 4.8)"
+    assert E.test_status(HAIKU, None, check_table(fail={(HAIKU, 1.6)})) == "exploratory (manipulation check failed at 1.6)"
+    assert E.test_status(HAIKU, gate, None) == "not established: manipulation check not run at 1.6, 4.8"
+    assert E.manipulation_status(ok[ok.multiplier != 4.8])[HAIKU] == "not run at 4.8"
+    mean_of = lambda model, level, m, b: (6 + (8 if m == 4.8 else 0)) if level == "baseline" else 10  # noqa: E731
+    t = E.estimate(synth(mean_of), n_boot=100, comprehension=gate)
+    v = E.verdict_table(t["response"], t["level_difference"], gate, bad).set_index("model")
+    assert v.status[HAIKU] == "confirmatory" and v.status[QWEN] == "exploratory (manipulation check failed at 4.8)"
+    assert bool(v.all_three_hold[QWEN]) and v.status[GPT] == "secondary: no verdict"      # the verdicts are still computed
+
+
+def test_flagged_cells_slope_without_them_and_the_flag_on_the_h5_tests():
+    rng = np.random.default_rng(9)
+    noise = {}
+    res = synth(lambda model, level, m, b: 3 + 9 * m / 4 + (6 if m == 4.8 else 0), models=(HAIKU, QWEN), n=60,
+                noise=lambda *key: noise.setdefault(key, float(rng.normal(0, 2))))
+    for r in res:       # Haiku, constrained, 4.8: 4 of 60 invalid (6.7%); Qwen, baseline, 2.4: 3 of 60 (5%, not above)
+        if (r["model"], r["label"]) == (HAIKU, "mult_4.8_constrained") and r["k"] < 4:
+            r.update(valid=False, value=None)
+        if (r["model"], r["label"]) == (QWEN, "mult_2.4_baseline") and r["k"] < 3:
+            r.update(valid=False, value=None)
+    assert E.flagged_cells(res) == {(HAIKU, "constrained", 4.8)}
+    t = E.estimate(res, n_boot=200)
+    resp = t["response"].set_index(["model", "level"])
+    df = E.agent_table(res)
+    d = df[(df.model == HAIKU) & (df.level == "constrained")]
+    row = resp.loc[(HAIKU, "constrained")]
+    assert row.flagged_multipliers == "4.8"
+    assert row.slope == pytest.approx(np.polyfit(d.marginal_return, d.unconditional, 1)[0])
+    kept = d[d.multiplier != 4.8]
+    assert row.slope_without_flagged == pytest.approx(np.polyfit(kept.marginal_return, kept.unconditional, 1)[0])
+    assert row.slope_without_flagged < row.slope and row.slope_without_flagged_ci_lo < row.slope_without_flagged < row.slope_without_flagged_ci_hi
+    other = resp.loc[(QWEN, "baseline")]                 # no flagged cell: the two slopes and their CIs are the same
+    assert other.flagged_multipliers == "" and other.slope_without_flagged == other.slope
+    assert (other.slope_without_flagged_ci_lo, other.slope_without_flagged_ci_hi) == (other.slope_ci_lo, other.slope_ci_hi)
+    cells = t["cells"]
+    assert cells[cells.flag_invalid_over_5pct].model.tolist() == [HAIKU] and set(cells.gate_working) == {"not run"}
+    v = t["verdicts"].set_index("model")
+    assert v.flagged_cells_1_6_or_4_8[HAIKU] == "4.8 constrained" and v.flagged_cells_1_6_or_4_8[QWEN] == ""
+    assert plain(v.h5a_supported[HAIKU]) is True         # flagged, and still reported
+    gate = gate_table(below={(QWEN, None, 2.4)})
+    marked = E.estimate(res, n_boot=50, comprehension=gate)["cells"]
+    assert marked[marked.gate_working == "fail"][["model", "level", "multiplier"]].values.tolist() == [[QWEN, "baseline", 2.4]]
+
+
+def test_answers_of_a_pinned_model_from_another_provider_are_excluded():
+    res = synth(lambda model, level, m, b: 10, n=6)
+    calls = []
+    for r in res:
+        pin = E.PINNED.get(r["model"])
+        off = r["k"] == 0 and r["label"] == "mult_4.8_constrained"            # one unit per model in this cell
+        if r["k"] == 1:     # a first answer from elsewhere that was retried: the last decision call is what counts
+            calls.append({"unit_id": r["unit_id"], "model": r["model"], "block": r["block"], "event": None, "provider": "Elsewhere",
+                          "parse_failed": True, "reasoning_tokens": 0})
+        calls.append({"unit_id": r["unit_id"], "model": r["model"], "block": r["block"], "event": None, "parse_failed": False,
+                      "provider": "Elsewhere" if off else (pin or "Amazon Bedrock"), "reasoning_tokens": 0})
+        calls.append({"unit_id": r["unit_id"], "model": r["model"], "block": r["block"], "event": "attempt_error", "provider": None})
+    assert E.off_pin_units(calls) == {f"{m}|mult_4.8_constrained|0" for m in (GPT, QWEN)}      # Haiku is not pinned
+    cells = E.estimate(res, n_boot=50, calls=calls)["cells"].set_index(["model", "level", "multiplier"])
+    assert cells.n[(QWEN, "constrained", 4.8)] == 5 and cells.n[(GPT, "constrained", 4.8)] == 5 and cells.n[(HAIKU, "constrained", 4.8)] == 6
+    assert set(E.estimate(res, n_boot=50)["cells"].n) == {6}                  # without the call records nothing can be excluded
+    planned = {(r["model"], r["label"]): 6 for r in res}
+    dq = E.data_quality(res, calls, planned).set_index(["model", "cell"])
+    q = dq.loc[(QWEN, "mult_4.8_constrained")]
+    assert (q.units_valid, q.agents_excluded_other_provider, q.units_analysed, q.agents_excluded_invalid) == (6, 1, 5, 0)
+    assert q.invalid_rate == 0 and not q.flag_invalid_over_5pct and q.calls_from_other_provider == 2
+    assert dq.loc[(HAIKU, "mult_4.8_constrained")].agents_excluded_other_provider == 0
+    tok, _ = E.token_tables(calls, n_boot=50)                                # and their calls are left out of the token means
+    tok = tok.set_index(["model", "level", "multiplier"])
+    # Qwen: 7 decision calls in the cell, 2 from elsewhere (the off-pin answer and the retried first call)
+    assert tok.n_calls[(QWEN, "constrained", 4.8)] == 5 and tok.n_calls[(HAIKU, "constrained", 4.8)] == 7
 
 
 def test_gate_records_take_1_6_from_the_frozen_gate_run_and_the_rest_from_the_gate_command(tmp_path):
@@ -671,7 +877,8 @@ def test_gate_records_take_1_6_from_the_frozen_gate_run_and_the_rest_from_the_ga
 
 def calls_with_tokens(tokens_of, n=30):
     rng = np.random.default_rng(2)
-    return [{"unit_id": f"{model}|mult_{m}_{level}|{k}", "model": model, "block": k % 3, "event": None, "provider": "p",
+    return [{"unit_id": f"{model}|mult_{m}_{level}|{k}", "model": model, "block": k % 3, "event": None,
+             "provider": E.PINNED.get(model, "Amazon Bedrock"),
              "parse_failed": False, "reasoning_tokens": max(0.0, tokens_of(model, level, m) + float(rng.normal(0, 50)))
              if tokens_of(model, level, m) else 0}
             for model in (HAIKU, QWEN) for level in E.LEVELS for m in MULTIPLIERS for k in range(n)]
@@ -704,6 +911,11 @@ def test_data_quality_table_and_full_report_from_a_fake_run(tmp_path):
     run = tmp_path / "run"
     rx.Runner(cfg, run, lambda m: FakeModel(base=10, match_others=True), workers=8, dry_run=True).run(units)
     res, calls = report.load(run / "results.jsonl"), report.load_calls(run)
+    for c in calls:                                       # the fake model names no provider: give each model its own
+        c["provider"] = E.PINNED.get(c["model"], "Amazon Bedrock")
+    for c in calls:
+        if c["unit_id"] in (f"{GPT}|mult_1.2_baseline|0", f"{GPT}|mult_1.2_baseline|1"):
+            c["provider"] = "DeepInfra"                   # two gpt-oss answers from a provider that is not its pin
     bad = [r for r in res if r["model"] == QWEN and r["label"] == "mult_4.8_constrained"][:2]      # 2 of 30 invalid: 6.7%
     for r in bad:
         r.update(valid=False, value=None)
@@ -713,7 +925,9 @@ def test_data_quality_table_and_full_report_from_a_fake_run(tmp_path):
     row = dq[(dq.model == QWEN) & (dq.cell == "mult_4.8_constrained")].iloc[0]
     assert (row.units_valid, row.agents_excluded_invalid) == (28, 2) and row.invalid_rate == pytest.approx(2 / 30)
     assert bool(row.flag_invalid_over_5pct) and int(dq.flag_invalid_over_5pct.sum()) == 1 and row.multiplier == 4.8
-    assert row.pinned_provider == "DeepInfra" and row.calls_from_other_provider == 30           # the fake provider is not the pin
+    assert row.pinned_provider == "DeepInfra" and row.calls_from_other_provider == 0 and row.units_analysed == 28
+    g = dq[(dq.model == GPT) & (dq.cell == "mult_1.2_baseline")].iloc[0]
+    assert (g.calls_from_other_provider, g.agents_excluded_other_provider, g.units_analysed) == (2, 2, 28)
     assert dq[dq.model == HAIKU].iloc[0].pinned_provider == "not pinned" and dq[dq.model == HAIKU].calls_from_other_provider.sum() == 0
     undone = E.data_quality([r for r in res if r["label"] != "mult_0.8_baseline"], calls, planned)
     assert set(undone[undone.cell == "mult_0.8_baseline"].units_done) == {0} and undone[undone.cell == "mult_0.8_baseline"].invalid_rate.isna().all()
@@ -721,23 +935,34 @@ def test_data_quality_table_and_full_report_from_a_fake_run(tmp_path):
     gate = [{"model": model, "reasoning_budget": budget, "mode": mode, "multiplier": m, "correct": True, "parsed": 1, "provider": "p"}
             for (model, budget) in E.CONFIGURATIONS for m in MULTIPLIERS for mode in ("working", "direct") for _ in range(4)]
     out = tmp_path / "exp5"
-    t = report.write_report(res, out, n_boot=100, calls=calls, planned=planned, gate=gate, gate_left={"other_provider": 0})
-    assert sorted(p.name for p in (out / "tables").iterdir()) == [f"exp5_{k}.csv" for k in sorted(
-        ["cells", "comprehension", "data_quality", "level_difference", "manipulation_check", "reasoning_tokens", "response", "verdicts"])]
-    assert sorted(t) == sorted(["cells", "comprehension", "data_quality", "level_difference", "manipulation_check",
-                                "reasoning_tokens", "response", "verdicts"])
+    t = report.write_report(res, out, n_boot=100, calls=calls, planned=planned, gate=gate, gate_left={"other_provider": 0},
+                            gate_answers=4)
+    names = sorted(["cells", "comprehension", "data_quality", "level_difference", "manipulation_check", "reasoning_tokens",
+                    "response", "verdicts"])
+    assert sorted(p.name for p in (out / "tables").iterdir()) == [f"exp5_{k}.csv" for k in names] and sorted(t) == names
+    cells = t["cells"].set_index(["model", "level", "multiplier"])
+    assert cells.n[(GPT, "baseline", 1.2)] == 28 and cells.n[(QWEN, "constrained", 4.8)] == 28 and set(cells.gate_working) == {"pass"}
     text = (out / "EXP5.md").read_text()
     for heading in ("## Verdicts: H5a, H5b, H5c", "## Data quality", "## Manipulation check: reasoning tokens per decision call",
                     "## Comprehension gate, per multiplier and configuration", "## Secondary outcomes"):
         assert heading in text
-    # the fake model gives 10 everywhere: no response at either level, and no reasoning tokens
-    assert "- Haiku 4.5: H5a no, H5b no, H5c yes. All three hold: **no**." in text and "Status of the tests: confirmatory." in text
+    # the fake model gives 10 everywhere and uses no reasoning tokens: no response at either level, and the
+    # manipulation check fails, so the H5 tests are exploratory
+    assert ("- Haiku 4.5: H5a no, H5b no, H5c yes. All three hold: **no**. R at the constrained level has a CI above 0: no. "
+            "Status of the tests: exploratory (manipulation check failed at 1.6, 4.8). Cells at 1.6 or 4.8 flagged for an "
+            "invalid rate above 5%: none.") in text
+    assert "Cells at 1.6 or 4.8 flagged for an invalid rate above 5%: 4.8 constrained." in text          # Qwen
     assert "- gpt-oss-20b: secondary; no verdict." in text
     assert "Cells flagged above 5%: 1 (Qwen3-14B mult_4.8_constrained)." in text
     assert "Multipliers and models that fail the check: 18 of 18." in text
     assert "Gate not run (no working-mode record): 0 of 36." in text and "Configurations below the gate (exploratory at that multiplier): 0." in text
+    assert "Gate incomplete (fewer than 4 answers; no gate result): 0." in text
+    assert "Slope without flagged cells" in text and "Excluded (other provider, pinned models)" in text
     v = pd.read_csv(out / "tables/exp5_verdicts.csv")
-    assert list(v.columns[:2]) == ["model", "role"] and {"h5a_supported", "h5b_supported", "h5c_supported", "all_three_hold", "status"} <= set(v.columns)
+    assert list(v.columns[:2]) == ["model", "role"] and {"h5a_supported", "h5b_supported", "h5c_supported", "all_three_hold", "status",
+                                                         "flagged_cells_1_6_or_4_8"} <= set(v.columns)
+    with pytest.raises(ValueError, match="never pooled"):               # five answers where a gate has four
+        report.write_report(res, tmp_path / "pooled", n_boot=10, gate=gate + gate[:1], gate_answers=4)
 
 
 # ------------------------------------------------------------------ tag guard (prereg_exp5.md 6)
@@ -811,6 +1036,7 @@ def test_the_command_line_refuses_a_real_exp5_run_before_the_key_is_loaded(tmp_p
         raise AssertionError("a real run must not get this far")
     monkeypatch.setattr(rx, "real_factory", never)
     monkeypatch.setattr(rx, "Runner", never)
+    monkeypatch.setattr(rx, "record_run_start", never)
     import dotenv
     monkeypatch.setattr(dotenv, "load_dotenv", never)
     monkeypatch.setattr(sys, "argv", ["run_experiment.py", str(ROOT / "configs/exp5.yaml"), "--out", str(tmp_path / "out")])
@@ -818,6 +1044,93 @@ def test_the_command_line_refuses_a_real_exp5_run_before_the_key_is_loaded(tmp_p
         rx.main()
     assert "exp5 is not run: the tag exp5-frozen does not exist" in str(e.value) and "--dry-run" in str(e.value)
     assert not (tmp_path / "out").exists()
+
+
+def _frozen_repo(path):
+    """A repository that holds the four frozen paths of Exp. 5 and another tracked file, tagged exp5-frozen."""
+    _repo(path)
+    for name in ("prereg_exp5.md", "configs/exp5.yaml", "prompts/rules.txt", "prompts/conditions/neutral.txt", "analysis/exp5.py",
+                 "engine/game.py", "deviations.md"):
+        (path / name).parent.mkdir(parents=True, exist_ok=True)
+        (path / name).write_text(f"{name}\n")
+    _git(path, "add", "-A"); _git(path, "commit", "-q", "-m", "files"); _git(path, "tag", "exp5-frozen")
+    return path
+
+
+def test_tag_guard_needs_a_clean_tree_and_the_frozen_files_unchanged_since_the_tag(tmp_path):
+    assert rx.FROZEN_PATHS == {"exp5": ("prereg_exp5.md", "configs/exp5.yaml", "prompts", "analysis/exp5.py")}
+    for path in rx.FROZEN_PATHS["exp5"]:
+        assert (ROOT / path).exists()
+    repo = _frozen_repo(tmp_path / "r")
+    assert rx.required_tag_problem("exp5", repo) is None
+    # an untracked file outside the frozen paths (a run log, a figure) does not matter
+    (repo / "notes.txt").write_text("x")
+    assert rx.required_tag_problem("exp5", repo) is None
+    # an uncommitted change to a tracked file that is not frozen: the tree is not clean
+    (repo / "deviations.md").write_text("an interruption, written by hand\n")
+    assert rx.required_tag_problem("exp5", repo) == "the working tree is not clean (uncommitted changes: deviations.md)"
+    assert rx.required_tag_problem("exp5", repo, require_clean=False) is None
+    _git(repo, "add", "deviations.md"); _git(repo, "commit", "-q", "-m", "deviation")
+    assert rx.required_tag_problem("exp5", repo) is None               # committed after the tag: allowed
+    (repo / "engine/game.py").write_text("changed\n")
+    _git(repo, "add", "-A"); _git(repo, "commit", "-q", "-m", "engine")
+    assert rx.required_tag_problem("exp5", repo) is None               # engine code is not one of the frozen paths
+    # each frozen path: changed and not committed, then changed and committed; both are refused
+    for name in ("prereg_exp5.md", "configs/exp5.yaml", "prompts/rules.txt", "prompts/conditions/neutral.txt", "analysis/exp5.py"):
+        original = (repo / name).read_text()
+        (repo / name).write_text("changed\n")
+        assert rx.required_tag_problem("exp5", repo) == f"changed since the tag exp5-frozen: {name}"
+        assert rx.required_tag_problem("exp5", repo, require_clean=False) == f"changed since the tag exp5-frozen: {name}"
+        _git(repo, "add", "-A"); _git(repo, "commit", "-q", "-m", "change")
+        assert rx.required_tag_problem("exp5", repo) == f"changed since the tag exp5-frozen: {name}"
+        (repo / name).write_text(original)
+        _git(repo, "add", "-A"); _git(repo, "commit", "-q", "-m", "back")
+        assert rx.required_tag_problem("exp5", repo) is None           # the same content as at the tag again
+    (repo / "prompts/new_condition.txt").write_text("x")              # a new, untracked prompt file
+    assert rx.required_tag_problem("exp5", repo) == "changed since the tag exp5-frozen: prompts/new_condition.txt"
+    (repo / "prompts/new_condition.txt").unlink()
+    (repo / "prompts/rules.txt").unlink()                              # a frozen file removed
+    assert rx.required_tag_problem("exp5", repo) == "changed since the tag exp5-frozen: prompts/rules.txt"
+
+
+def test_run_start_records_the_key_balance_and_never_the_key(tmp_path, monkeypatch):
+    repo = _frozen_repo(tmp_path / "r")
+    secret = "sk-or-v1-not-a-real-key"
+    rec = rx.record_run_start(tmp_path / "out", "exp5", lambda: {"limit": 20, "usage": 0.5, "limit_remaining": 19.5,
+                                                                   "label": secret, "key": secret}, root=repo)
+    assert rec["key"] == {"limit": 20, "usage": 0.5, "limit_remaining": 19.5} and rx.KEY_FIELDS == ("limit", "usage", "limit_remaining")
+    assert rec["tag"] == "exp5-frozen" and rec["tag_commit"] == _git(repo, "rev-parse", "exp5-frozen") == rec["git_commit"]
+    rx.record_run_start(tmp_path / "out", "exp5", lambda: {"limit": 20, "usage": 4.0, "limit_remaining": 16.0}, root=repo)
+    lines = records(tmp_path / "out" / "run_info.jsonl")
+    assert [x["key"]["usage"] for x in lines] == [0.5, 4.0]            # one line per start: a resumed run adds a line
+    assert secret not in (tmp_path / "out" / "run_info.jsonl").read_text()
+
+    # the command line: the balance is recorded before the first call; if it cannot be read the run does not start
+    monkeypatch.setattr(rx, "ROOT", repo)
+    import dotenv
+    monkeypatch.setattr(dotenv, "load_dotenv", lambda *a, **k: False)
+    made = []
+
+    def factory(cfg):
+        def make(model):
+            made.append(model)
+            return FakeModel(base=10)
+        return make
+    monkeypatch.setattr(rx, "real_factory", factory)
+    fake = types.ModuleType("check_key")
+    fake.key_status = lambda: (_ for _ in ()).throw(OSError("no network " + secret))
+    monkeypatch.setitem(sys.modules, "check_key", fake)
+    out = tmp_path / "cli"
+    monkeypatch.setattr(sys, "argv", ["run_experiment.py", str(ROOT / "configs/exp5.yaml"), "--out", str(out)])
+    with pytest.raises(SystemExit) as e:
+        rx.main()
+    assert "the balance of the API key could not be read" in str(e.value) and secret not in str(e.value) and made == []
+    fake.key_status = lambda: {"limit": 20, "usage": 0.09, "limit_remaining": 19.91, "label": secret}
+    rx.main()
+    start = records(out / "run_info.jsonl")
+    assert len(start) == 1 and start[0]["key"] == {"limit": 20, "usage": 0.09, "limit_remaining": 19.91}
+    assert len(records(out / "results.jsonl")) == 3600 and made
+    assert all(secret not in f.read_text() for f in out.iterdir())
 
 
 # ------------------------------------------------------------------ the pre-registered analysis is unchanged
