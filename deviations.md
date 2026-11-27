@@ -798,13 +798,15 @@ were collected, and before any API call for it. Adding an experiment is a deviat
   and 1.2). Each multiplier is run per model at its baseline and at its most constrained reasoning level
   (Haiku 8000 and 0, Qwen reasoning on and off, gpt-oss high and medium): 36 cells of 100 agents, 3 blocks,
   the unit seeds of the Exp. 2 scheme and a new within-block order seed.
-- *Reason.* To measure whether the contribution responds to the incentive (the marginal return), and whether
-  that response differs between the baseline and the constrained reasoning level. Exp. 1 to 3 hold the
-  multiplier at 1.6, so they cannot show this.
+- *Reason.* As in prereg_exp5.md §1. Exp. 2 found that with reasoning switched off, every Haiku and Qwen
+  agent contributed exactly 10 of 20 points. Two readings are possible: a choice (the agent weighs the payoffs
+  and settles on half) or a default (the agent does not use the payoffs and gives half whatever they are).
+  Exp. 5 separates the two by changing the payoffs: a choice should move when the incentive moves, a default
+  should not. Exp. 1 to 3 hold the multiplier at 1.6, so they cannot separate them.
 - *Status.* The design, hypotheses, outcomes, sample sizes and analysis are fixed in a separate addendum,
   prereg_exp5.md, at the repo root. The design was chosen with the results of Exp. 1 to 3 known. Exp. 5 is
-  confirmatory only with respect to its own addendum, and only if the addendum is committed and tagged before
-  any Exp. 5 data are collected. It does not have the standing of the freeze of 24 Nov 2026 (v1.0-frozen),
+  confirmatory only with respect to its own addendum, and only if the addendum is committed and tagged
+  (`exp5-frozen`) before any Exp. 5 data are collected. It does not have the standing of the freeze of 24 Nov 2026 (v1.0-frozen),
   it decides none of H1 to H4, and it does not enter the Exp. 4 gate (prereg §10).
 - *Reporting.* Exp. 5 results go to their own section and tables. Nothing is added to sections a to f of
   results/RESULTS.md, and Exp. 5 records are never pooled with Exp. 2 records.
@@ -831,3 +833,16 @@ of D1, D6 and D8 refer to the first key.
 **Check.** The configs of Exp. 1 to 3 must expand to the same unit ids and seeds as before, the default
 prompts must be byte-identical to the frozen text, and a rerun of scripts/run_analysis.py must leave every
 existing result file byte-identical.
+
+**Addition, 27 Nov 2026, 23:47 (UTC+8).** Written when prereg_exp5.md (still a draft, not tagged) was added to the
+repository, before the code changes below and before any Exp. 5 data.
+
+- The reason under (a) was first written from the design alone. Its wording is now that of prereg_exp5.md §1.
+  The design under (a) is unchanged.
+- Tag guard (prereg_exp5.md §6): the driver refuses to start a real Exp. 5 run unless the tag `exp5-frozen`
+  exists and points at an ancestor of the current commit. Dry runs are allowed. Exp. 1 to 3 are not affected.
+- The Exp. 5 report (its own file and tables, never results/RESULTS.md) also gets: verdict columns for H5a,
+  H5b and H5c and one line per model saying whether all three hold; R defined on 0.8 against 1.6 and the
+  conditional slope (secondary); a data-quality table like section a of RESULTS.md; a manipulation-check
+  table of reasoning tokens by cell; and a comprehension table per multiplier and configuration in both modes.
+  All of it is in the Exp. 5 module and script; no frozen function is changed.
