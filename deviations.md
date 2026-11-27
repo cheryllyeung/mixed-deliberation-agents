@@ -846,3 +846,19 @@ repository, before the code changes below and before any Exp. 5 data.
   conditional slope (secondary); a data-quality table like section a of RESULTS.md; a manipulation-check
   table of reasoning tokens by cell; and a comprehension table per multiplier and configuration in both modes.
   All of it is in the Exp. 5 module and script; no frozen function is changed.
+
+**Second addition, 27 Nov 2026, 23:59 (UTC+8).** prereg_exp5.md was completed (it is in force only from the tag
+`exp5-frozen`, which does not exist yet). Written before the code changes below and before any Exp. 5 data.
+
+- Tag guard: a real Exp. 5 run also needs a clean working tree, and prereg_exp5.md, configs/exp5.yaml, the
+  prompt files and analysis/exp5.py unchanged since the tag.
+- Analysis: for the pinned models (Qwen, gpt-oss) an answer from another provider is excluded and counted;
+  the slope is reported with and without cells flagged for an invalid rate above 5%; a failed manipulation
+  check at 1.6 or 4.8 makes the H5 tests of that model exploratory; a flag on the 1.6 or 4.8 cell is shown
+  with the H5 tests.
+- Gate command with a multiplier: 10 passes of the 10 questions per configuration, multiplier and mode; an
+  interrupted run is resumed to exactly 100 answers; a second full run is refused, so answers are never pooled.
+- The limit, usage and remaining balance of the API key are written to the Exp. 5 run info at the start of a
+  real run. The key itself is never written.
+- notes/exp4_local_pilot_20261127.md holds the log of the local pilot named in prereg_exp5.md §0. The pilot
+  was run by Cheryl Yeung outside this repository; the note records it as she reported it.

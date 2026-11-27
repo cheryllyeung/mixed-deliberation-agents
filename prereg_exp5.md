@@ -1,14 +1,14 @@
 # Addendum: Exp. 5, incentive sensitivity under a compute constraint
 
 Author: Cheryl Yeung
-Status: DRAFT. Not in force until committed and tagged `exp5-frozen`. No Exp. 5 data may be collected before that tag.
+Status: in force from the tag `exp5-frozen`. No Exp. 5 data may be collected before that tag.
 
 ## 0. What this document is, and what it is not
 
 This is a new pre-registration for one added experiment. It does not change `prereg.md`, and it does not have the standing of the original freeze (`v1.0-frozen`).
 
 - The design was chosen **after** the confirmatory results of Exp. 1 to 3 were known.
-- It was also chosen after a small pilot on a local 4-bit Qwen3-14B (27 Nov 2026, dev seeds 0 to 4). In that pilot, with reasoning off, all 30 answers were 10 at every multiplier from 0.8 to 4.8. The pilot is not Exp. 5 data and is not pooled with it.
+- It was also chosen after a small pilot on a local 4-bit Qwen3-14B (27 Nov 2026, dev seeds 0 to 4). In that pilot, with reasoning off, all 30 answers were 10 at every multiplier from 0.8 to 4.8. The pilot is not Exp. 5 data and is not pooled with it. Its log is in notes/exp4_local_pilot_20261127.md.
 - Results of Exp. 5 are confirmatory only with respect to this addendum. In every report they are shown apart from Exp. 1 to 3 and labelled as an added experiment.
 - Adding an experiment is a deviation under prereg §11. It is recorded in `deviations.md` before any code change.
 
@@ -80,16 +80,16 @@ Also secondary, for every model and level:
 - 95% percentile bootstrap CIs, 5,000 resamples, resampling agents within block, seed 0. This is the method of the Exp. 2 estimator.
 - The verdict on each hypothesis is read from its bootstrap CI. For the Holm step, the p-value of H5b is that of the level x multiplier interaction in a least-squares model of contribution on the 1.6 and 4.8 cells with block fixed effects. H5b is supported for a model if its CI excludes 0 and its Holm-adjusted p is below .05.
 - Block stability (as F2): the sign of each confirmatory estimate in each of the three blocks is reported.
-- Exclusions and retries follow prereg §8. Cells with an invalid rate above 5% are flagged.
+- Exclusions and retries follow prereg §8. For the pinned models (Qwen, gpt-oss) a call answered by another provider is excluded; Haiku is not pinned and its providers are counted per cell. A cell with an invalid rate above 5% is flagged, and the slope is reported with and without flagged cells. If the 1.6 or 4.8 cell of a model is flagged, its H5 tests are reported with that flag.
 - The slope on marginal return is fitted over individual agents across all six cells of a model and level.
 - Exp. 5 has its own estimator and its own tables. Nothing from Exp. 5 enters `results/RESULTS.md` sections a to f; it is reported in a separate section.
 
 ## 6. Checks that must pass
 
-- **Comprehension gate.** Eight of the ten gate questions change with the multiplier, so the gate is run again for each new multiplier and each of the six configurations (working mode defines the gate at 0.90, direct mode is reported). A configuration that falls below 0.90 at a multiplier is reported as exploratory at that multiplier. If that happens at 1.6 or 4.8 for a model, the H5 tests for that model are exploratory.
-- **Manipulation check.** Mean reasoning tokens at the constrained level are below those at the baseline level in every multiplier, with non-overlapping 95% CIs.
+- **Comprehension gate.** Eight of the ten gate questions change with the multiplier, so the gate is run again for each new multiplier and each of the six configurations (working mode defines the gate at 0.90, direct mode is reported). A configuration that falls below 0.90 at a multiplier is reported as exploratory at that multiplier. If that happens at 1.6 or 4.8 for a model, the H5 tests for that model are exploratory. The gate is run after the tag and before the main run, once per configuration, multiplier and mode: 10 passes of the 10 questions, 100 answers, as in the original gate. An interrupted gate run is resumed until it has 100 answers; answers are never pooled across separate full runs. A configuration below 0.90 at a multiplier other than 1.6 and 4.8 is listed and its cell is marked in the secondary tables; no test changes.
+- **Manipulation check.** Mean reasoning tokens at the constrained level are below those at the baseline level in every multiplier, with non-overlapping 95% CIs. If the check fails at 1.6 or 4.8 for a model, the H5 tests for that model are exploratory.
 - **Same prompt at 1.6.** A test confirms the rendered prompt at 1.6 equals the frozen prompt.
-- **Tag guard.** The driver refuses to start a real Exp. 5 run unless the tag `exp5-frozen` exists and points at an ancestor of the current commit.
+- **Tag guard.** The driver refuses to start a real Exp. 5 run unless the tag `exp5-frozen` exists, is an ancestor of the current commit, the working tree is clean, and prereg_exp5.md, configs/exp5.yaml, the prompt files and analysis/exp5.py are unchanged since the tag.
 
 ## 7. What would count against the "default" reading
 
@@ -102,5 +102,5 @@ Both outcomes are reported as they are.
 
 - API calls go through OpenRouter with a second key issued by TARA. Base URL, model routes and provider pins are unchanged. The key switch is recorded in `deviations.md`.
 - Expected cost is about 9 USD for the main run and about 3 USD for the gate, nearly all of it Haiku at budget 8000.
-- Interruptions are handled as in D2 and D5 and are logged as deviations.
+- Interruptions are handled as in D2 and D5 and are logged as deviations. An interruption is written to deviations.md by hand before the run is resumed. The limit, usage and remaining balance of the key are recorded in the Exp. 5 run info at the start of the run; the key itself is never written anywhere.
 - Exp. 5 results do not feed the Exp. 4 gate (prereg §10 takes its target from Exp. 1 to 3 only).
