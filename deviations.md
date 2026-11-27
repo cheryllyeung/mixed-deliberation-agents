@@ -602,3 +602,26 @@ and the machine did not sleep. The key's `limit_remaining` after the run was 10.
 32.33 USD against the estimate of 30.66 USD). The files are listed with SHA-256, size and line count in
 `data_manifest_20261127.json`; the files of the primary runs still match `data_manifest_20261126.json`. No
 outcome value from Exp. 1, Exp. 2 or Exp. 3, including this run, has been inspected.
+
+---
+
+## A3. Administrative: outcome values first inspected
+
+**Date.** 27 Nov 2026, 14:47 (UTC+8). **Kind.** Administrative. Not a deviation from the analysis plan.
+
+Outcome values from Exp. 1, Exp. 2 and Exp. 3 are inspected for the first time from 27 Nov 2026, 14:47 (UTC+8),
+on Cheryl Yeung's go-ahead for the pre-registered analysis. Before that time:
+
+- All data collection was complete, with nothing undone: Exp. 1 930 of 930 units, Exp. 2 4,000 of 4,000, Exp. 3
+  primary cells 450 of 450, and the Exp. 3 secondary and replicate control cells of D8 270 of 270.
+- Both data manifests were committed and pushed: `data_manifest_20261126.json` in commit `9e2854c` (Exp. 1,
+  Exp. 2 and the Exp. 3 primary cells, 25 files) and `data_manifest_20261127.json` in commit `bbe6c03` (the
+  Exp. 3 secondary and replicate control cells, 5 files).
+- Immediately before this note was written, every file under `runs/main` (30 files; the dry-run output under
+  `runs/main/_dryrun` is not data) was checked against the two manifests by SHA-256: no mismatch, no file
+  missing, and no file outside the manifests.
+- Deviations D1 to D8, with their sensitivity analyses and the code for them, were committed.
+
+Until this time only operational records had been read: unit ids, cell and block labels, sequence ids,
+timestamps, units and calls completed, validity and imputation flags, providers, retries, token counts and
+failure events.
