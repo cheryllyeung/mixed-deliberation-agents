@@ -92,7 +92,7 @@ def fig2(t, theme):
     """Forest plot of the Exp. 2 text effects: one row per paraphrase and level; urgency and stakes panels."""
     e = pd.read_csv(TAB / "c_exp2_effects.csv")
     rows = {"urgency": [f"urgency_{lv}_{i}" for lv in ("low", "high") for i in (1, 2, 3)], "stakes": [f"threat_{i}" for i in (1, 2, 3)]}
-    names = {"urgency": "Urgency (confirmatory)", "stakes": "Stakes (EXPLORATORY)"}
+    names = {"urgency": "Urgency\n(confirmatory)", "stakes": "Stakes\n(EXPLORATORY)"}
     outcomes = {"unconditional": "Difference in unconditional contribution\n(points, vs neutral text)",
                 "slope": "Difference in conditional slope\n(vs neutral text)"}
     fig, axes = plt.subplots(2, 2, figsize=(16, 9), constrained_layout=True, height_ratios=[6, 3.4], sharex="col")
@@ -116,8 +116,8 @@ def fig2(t, theme):
             if r == 1:
                 ax.set_xlabel(xl, fontsize=t["base"])
     fig.legend(loc="outside upper center", ncols=3)
-    fig.text(0.995, 0.005, "Exp. 2; bars: 95% CI (uncorrected). Qwen3-14B has no stakes cell.", ha="right", va="bottom",
-             color=t["muted"], fontsize=t["base"] - 6)
+    fig.supxlabel("Exp. 2; bars: 95% CI (uncorrected). Qwen3-14B has no stakes cell.", x=0.995, ha="right",
+                  color=t["muted"], fontsize=t["base"] - 6)
     save(fig, "fig2", theme)
 
 
@@ -132,7 +132,7 @@ def rounds_figure(t, theme, name, cells, note):
               (cells["D"], "all four agents", f"D: all four {cells['level']}", "yellow", "s", "--"),
               (cells["E"], "seat 0", f"E: the constrained agent ({cells['level']})", "red", "^", "-"),
               (cells["E"], "seats 1-3", "E: its three unconstrained groupmates", "green", "D", ":")]
-    fig, (ax, bx) = plt.subplots(1, 2, figsize=(16, 9), constrained_layout=True, width_ratios=[3.6, 1])
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(16, 9), constrained_layout=True, width_ratios=[3.0, 1.15])
     for cell, s, label, col, mk, ls in series:
         d = r[(r.cell == cell) & (r.series == s)].sort_values("round")
         ax.fill_between(d["round"], d.ci_lo, d.ci_hi, color=t[col], alpha=0.18, lw=0)
@@ -143,7 +143,7 @@ def rounds_figure(t, theme, name, cells, note):
     ax.set_xlabel("Round")
     ax.set_ylabel("Mean contribution (0-20)")
     ax.grid(axis="x", visible=False)
-    ax.legend(loc="upper right")
+    fig.legend(loc="outside upper left", ncols=2)
     d = p[p.cell == cells["E"]].set_index("role").loc[["seat 0", "seats 1-3 (mean)"]]
     cols = [t["red"], t["green"]]
     bx.bar([0, 1], d.total_payoff_10_rounds_mean, width=0.62, color=cols, edgecolor=t["bg"], linewidth=2)
@@ -151,11 +151,11 @@ def rounds_figure(t, theme, name, cells, note):
                 color=t["text"], ls="none", capsize=8, capthick=2.5, elinewidth=2.5)
     for x, v in zip([0, 1], d.total_payoff_10_rounds_mean):
         bx.text(x, v / 2, f"{v:.0f}", ha="center", va="center", color=t["bg"], fontsize=t["base"] + 2, fontweight="bold")
-    bx.set_xticks([0, 1], ["constrained\nagent", "its\ngroupmates"])
+    bx.set_xticks([0, 1], ["constrained\nagent", "its group-\nmates"], fontsize=t["base"] - 4)
     bx.set_xlim(-0.6, 1.6)
     bx.set_ylabel("Total payoff over 10 rounds, cell E")
     bx.grid(axis="x", visible=False)
-    fig.text(0.995, 0.005, note, ha="right", va="bottom", color=t["muted"], fontsize=t["base"] - 6)
+    fig.supxlabel(note, x=0.995, ha="right", color=t["muted"], fontsize=t["base"] - 6)
     save(fig, name, theme)
 
 
@@ -179,7 +179,7 @@ def fig5(t, theme):
     ax.set_xlabel("Round (partners contribute 0 in round 4 of the shock runs, 10 otherwise)")
     ax.set_ylabel("Focal contribution: shock minus steady")
     ax.grid(axis="x", visible=False)
-    ax.legend(loc="lower right")
+    fig.legend(loc="outside upper left", ncols=2)
     ax.text(0.005, 0.02, "Exp. 3 shock and steady replay runs; bars: 95% CI.", transform=ax.transAxes, ha="left", va="bottom",
             color=t["muted"], fontsize=t["base"] - 5)
     save(fig, "fig5", theme)
