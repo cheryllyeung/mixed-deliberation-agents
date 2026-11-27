@@ -1,0 +1,13 @@
+constrained_level,term,estimate,se,ci_lo,ci_hi,p,n_units,n_obs,converged
+moderate,"intercept (baseline, replay, round 5, block 0)",4.073843,0.765661,2.573174,5.574512,0.0,120,1080,True
+moderate,level,1.27037,0.88411,-0.462453,3.003194,0.150749,120,1080,True
+moderate,live,-0.14537,0.88411,-1.878194,1.587453,0.869396,120,1080,True
+moderate,block 1,0.229167,0.765661,-1.271502,1.729836,0.764707,120,1080,True
+moderate,block 2,-0.50625,0.765661,-2.006919,0.994419,0.508489,120,1080,True
+moderate,level x live,-1.298148,1.25032,-3.74873,1.152434,0.299152,120,1080,True
+moderate,round,-0.947222,0.072345,-1.089017,-0.805428,0.0,120,1080,True
+moderate,level x round,0.014444,0.102312,-0.186083,0.214972,0.887727,120,1080,True
+moderate,live x round,0.202917,0.102312,0.002389,0.403444,0.047332,120,1080,True
+moderate,level x live x round,-0.190139,0.144691,-0.473728,0.09345,0.188811,120,1080,True
+moderate,variance of the unit intercept,10.677976,,,,,120,1080,True
+moderate,residual variance,9.420965,,,,,120,1080,True

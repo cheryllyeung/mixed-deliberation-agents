@@ -1,0 +1,28 @@
+contrast_set,quantity,n,status_frozen,status_stratified,estimate,null_value,ci_lo_frozen,ci_hi_frozen,ci_lo_stratified,ci_hi_stratified,ci_excludes_null_frozen,ci_excludes_null_stratified,verdict_differs
+"severe, primary cells","spillover (E unpressured agents - B), rounds 1-9",E=50 B=50,confirmatory,confirmatory,1.977593,0.0,0.540917,3.412653,0.561454,3.398162,True,True,False
+"severe, primary cells","replay effect (C - A), rounds 1-9: amplification denominator",C=50 A=50,component,component,2.906667,0.0,1.491,4.271167,1.462222,4.295667,True,True,False
+"severe, primary cells","live effect (D - B), rounds 1-9: amplification numerator",D=50 B=50,component,component,5.960556,0.0,4.865542,6.996694,4.924444,6.946681,True,True,False
+"severe, primary cells",amplification interaction (D - B) - (C - A),A=50 B=50 C=50 D=50,reported alongside,reported alongside,3.053889,0.0,1.307111,4.835639,1.328889,4.751861,True,True,False
+"severe, primary cells",amplification ratio (D - B) / (C - A),A=50 B=50 C=50 D=50,confirmatory,confirmatory,2.05065,1.0,1.318103,4.172604,1.330722,4.144161,True,True,False
+"severe, primary cells","impulse contrast: (shock - steady, constrained) - (shock - steady, unpressured), rounds 5-10",shock_p=50 steady_p=50 shock_u=50 steady_u=50,confirmatory,confirmatory,-7.766667,0.0,-9.166667,-6.433333,-9.1,-6.466667,True,True,False
+"severe, primary cells","pressured-agent loss (seat 0 payoff per round, E - B), rounds 1-9",E=50 B=50,secondary,secondary,1.032889,0.0,0.111089,1.936033,0.123967,1.9627,True,True,False
+"severe, primary cells","payoff gap seat 0 - groupmates, E minus B, rounds 1-9",E=50 B=50,secondary,secondary,-0.27037,0.0,-0.728148,0.178519,-0.703704,0.160074,False,False,False
+"severe, primary cells","payoff gap seat 0 - groupmates, D minus B, rounds 1-9",D=50 B=50,secondary,secondary,0.071852,0.0,-0.306685,0.453352,-0.302278,0.448148,False,False,False
+"moderate, concurrent replicate controls (27 Nov)","spillover (E unpressured agents - B), rounds 1-9",E=30 B=30,secondary,secondary,0.179938,0.0,-1.394452,1.846358,-1.398218,1.823171,False,False,False
+"moderate, concurrent replicate controls (27 Nov)","replay effect (C - A), rounds 1-9: amplification denominator",C=30 A=30,secondary,secondary,1.27037,0.0,-0.622315,3.151944,-0.551852,3.033426,False,False,False
+"moderate, concurrent replicate controls (27 Nov)","live effect (D - B), rounds 1-9: amplification numerator",D=30 B=30,secondary,secondary,-0.027778,0.0,-1.515764,1.510255,-1.443681,1.365741,False,False,False
+"moderate, concurrent replicate controls (27 Nov)",amplification interaction (D - B) - (C - A),A=30 B=30 C=30 D=30,secondary,secondary,-1.298148,0.0,-3.560208,1.009352,-3.565764,1.050208,False,False,False
+"moderate, concurrent replicate controls (27 Nov)",amplification ratio (D - B) / (C - A),A=30 B=30 C=30 D=30,not reported,not reported,,,,,,,,,False
+"moderate, concurrent replicate controls (27 Nov)","impulse contrast: (shock - steady, constrained) - (shock - steady, unpressured), rounds 5-10",shock_p=30 steady_p=30 shock_u=30 steady_u=30,secondary,secondary,-1.444444,0.0,-3.777778,0.944444,-3.833333,0.944444,False,False,False
+"moderate, concurrent replicate controls (27 Nov)","pressured-agent loss (seat 0 payoff per round, E - B), rounds 1-9",E=30 B=30,secondary,secondary,0.303704,0.0,-0.842241,1.476315,-0.83037,1.45337,False,False,False
+"moderate, concurrent replicate controls (27 Nov)","payoff gap seat 0 - groupmates, E minus B, rounds 1-9",E=30 B=30,secondary,secondary,0.234568,0.0,-0.497562,0.985216,-0.481481,0.962963,False,False,False
+"moderate, concurrent replicate controls (27 Nov)","payoff gap seat 0 - groupmates, D minus B, rounds 1-9",D=30 B=30,secondary,secondary,0.333333,0.0,-0.387747,1.079043,-0.365463,1.030864,False,False,False
+"moderate, primary-day controls (26 Nov), sensitivity","spillover (E unpressured agents - B), rounds 1-9",E=30 B=50,secondary,secondary,0.276605,0.0,-1.197556,1.776128,-1.144049,1.780039,False,False,False
+"moderate, primary-day controls (26 Nov), sensitivity","replay effect (C - A), rounds 1-9: amplification denominator",C=30 A=50,secondary,secondary,0.998519,0.0,-0.72963,2.789759,-0.758833,2.828204,False,False,False
+"moderate, primary-day controls (26 Nov), sensitivity","live effect (D - B), rounds 1-9: amplification numerator",D=30 B=50,secondary,secondary,0.068889,0.0,-1.259088,1.395593,-1.197954,1.373333,False,False,False
+"moderate, primary-day controls (26 Nov), sensitivity",amplification interaction (D - B) - (C - A),A=50 B=50 C=30 D=30,secondary,secondary,-0.92963,0.0,-3.109745,1.359264,-3.074981,1.298815,False,False,False
+"moderate, primary-day controls (26 Nov), sensitivity",amplification ratio (D - B) / (C - A),A=50 B=50 C=30 D=30,not reported,not reported,,,,,,,,,False
+"moderate, primary-day controls (26 Nov), sensitivity","impulse contrast: (shock - steady, constrained) - (shock - steady, unpressured), rounds 5-10",shock_p=30 steady_p=30 shock_u=50 steady_u=50,secondary,secondary,-1.877778,0.0,-4.011389,0.311389,-4.011389,0.211111,False,False,False
+"moderate, primary-day controls (26 Nov), sensitivity","pressured-agent loss (seat 0 payoff per round, E - B), rounds 1-9",E=30 B=50,secondary,secondary,0.129481,0.0,-0.957504,1.248822,-0.904026,1.199115,False,False,False
+"moderate, primary-day controls (26 Nov), sensitivity","payoff gap seat 0 - groupmates, E minus B, rounds 1-9",E=30 B=50,secondary,secondary,-0.075062,0.0,-0.775377,0.665191,-0.738037,0.637802,False,False,False
+"moderate, primary-day controls (26 Nov), sensitivity","payoff gap seat 0 - groupmates, D minus B, rounds 1-9",D=30 B=50,secondary,secondary,0.023704,0.0,-0.653167,0.708148,-0.664204,0.693864,False,False,False
