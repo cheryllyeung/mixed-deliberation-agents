@@ -993,3 +993,8 @@ model is not the DeepInfra endpoint of Exp. 1, 2, 3 and 5.
 **Not changed.** prereg.md, prereg_exp5.md, the tags `v1.0-frozen` and `exp5-frozen`.
 
 **Expected impact.** None on Exp. 1 to 3 or Exp. 5. The project reports no pre-registered mitigation experiment.
+
+**Correction note (28 Nov 2026, added after D15 was committed; D15 itself is not rewritten).** The development
+seeds of the local pilot are generation seeds 0 to 11, not 0 to 4: the reasoning-on states used seeds 0 to 11
+at multiplier 1.6 (seed 2 hit the 4,000-token limit and was skipped), and the steering grid used seeds 0 to 4.
+D15 names no seeds; the first version of `notes/exp4_exploratory_plan.md` said 0 to 4 and is corrected.

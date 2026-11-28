@@ -19,3 +19,6 @@ runs/main/
 # tooling
 .pytest_cache/
 .DS_Store
+
+# bundle exported for the exploratory steering notebook (built from the repo, not tracked)
+exp4_study_bundle.json
