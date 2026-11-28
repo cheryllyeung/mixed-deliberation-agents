@@ -954,3 +954,42 @@ conditions of §10 (Exp. 1 to 3 complete; the probe passes its controls; the add
 `v1.1-exp4` before any Exp. 4 data are collected) stand as written.
 
 **Expected impact.** None on Exp. 1 to 3 or Exp. 5. Exp. 4 says nothing about amplification or about groups.
+
+---
+
+## D15. Exp. 4 gate item 3 is not met: Exp. 4 as pre-registered is not run; an exploratory steering study is run instead
+
+**Date.** 28 Nov 2026. Decision by Cheryl Yeung. Written before any steering run other than the development
+pilot and the feasibility run named below.
+
+**The criterion.** prereg.md §10, item 3, word for word:
+
+> A linear probe on the local Qwen3-14B passes its controls (selectivity = probe R² − shuffled-label R² clearly > 0, and the probe beats an input-feature baseline).
+
+**Why it cannot be met.** Reasoning mode and the multiplier are both visible in the input, and the contribution
+is almost fixed given them (10 with reasoning off; with reasoning on, about 0 or about 20 depending on the
+multiplier). An input-feature baseline built on these two features already predicts the contribution almost
+perfectly, so no probe can beat it. Within reasoning off the contribution has no variance (30 of 30 answers were
+10 in the local pilot, notes/exp4_local_pilot_20261127.md), so R² is not defined there. The criterion is not
+weakened or reinterpreted; it is recorded as not met.
+
+**Consequence.** By prereg.md §10, Exp. 4 as pre-registered is **not run**. The condition that failed is item 3.
+Items 1 and 2 are met (`results/RESULTS.md`, Exp. 4 gate). Item 4 does not arise: there is no addendum
+`prereg_exp4.md` and there will be no tag `v1.1-exp4`. Not running Exp. 4 is not a deviation (§10); this entry
+records the decision and what is done instead.
+
+**What is done instead.** A small steering study on the local 4-bit Qwen3-14B, **exploratory**, with no
+confirmatory claims. Its plan is written down in advance in `notes/exp4_exploratory_plan.md` (the former draft
+`prereg_exp4.md`, moved and rewritten). The plan is not a pre-registration and is not tagged. Results of the
+study are labelled exploratory wherever they appear and are kept apart from `results/RESULTS.md` and from
+`results/exp5/`.
+
+**D14.** D14 is not edited. Its wording about a pre-registered Exp. 4 (the addendum, the tag `v1.1-exp4`, a
+"confirmatory Exp. 4 run", and the conditions of §10 standing "as written" for an Exp. 4 that runs) is
+superseded by this entry. What D14 says about the target still describes the exploratory study: it looks at the
+individual-level compute-constraint effect on the local 4-bit Qwen3-14B, not at amplification, and the local
+model is not the DeepInfra endpoint of Exp. 1, 2, 3 and 5.
+
+**Not changed.** prereg.md, prereg_exp5.md, the tags `v1.0-frozen` and `exp5-frozen`.
+
+**Expected impact.** None on Exp. 1 to 3 or Exp. 5. The project reports no pre-registered mitigation experiment.
