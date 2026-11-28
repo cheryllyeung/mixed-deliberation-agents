@@ -901,3 +901,26 @@ answers on the same pinned provider. The seven split gates are named above so th
 
 **Key.** `python scripts/check_key.py` after the gate: limit 20 USD, usage 3.38 USD, `limit_remaining` 16.62 USD
 (usage before the gate 0.09 USD).
+
+---
+
+## D13. Exp. 5 main run started on battery
+
+**Date.** 28 Nov 2026, 10:40 (UTC+8). Written and committed before the run was started.
+
+D7 fixed that long runs are started on AC power with the lid open. The Exp. 5 main run (3,600 units, an
+estimated 2 to 3 hours) is started on battery, at 28% (the system estimate was about 1 hour 40 minutes of
+battery), **at Cheryl Yeung's decision**, for this run only; she will plug in the charger within the hour. A
+first request to start was not carried out at 10:38 because the laptop was on battery at 29%; she then decided
+to start on battery.
+
+The run is started detached with `nohup` and `caffeinate -d -i -m -s`, with the lid open, by
+`python scripts/run_experiment.py configs/exp5.yaml` at commit HEAD after this entry; the tag `exp5-frozen`
+(`927614e`) is an ancestor of it and the frozen files are unchanged, as the tag guard checks. The key's limit,
+usage and remaining balance are written to `runs/main/exp5/run_info.jsonl` at the start.
+
+**If the run is interrupted** (sleep, power, network, credits), it is not resumed until the interruption has
+been written here and committed (prereg_exp5.md §8). The driver resumes by skipping the units already in
+`results.jsonl`; units of an interrupted pass carry `resumed` and `pass_started_ts`.
+
+**Expected impact.** None if the run is not interrupted.
