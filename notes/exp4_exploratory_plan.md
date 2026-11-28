@@ -100,3 +100,14 @@ If the generations are not complete by end of day 2 December 2026 (Taipei), the 
 ## 11. Compute
 
 Local GPU only, no API spend. Reasoning-on reference runs take about 9 minutes each; this is an estimate from the Kaggle feasibility run and is not recorded in the repo. The reference arm is split across sessions if needed, with the seeds of section 5.
+
+## Run log
+
+29 Nov 2026 (note written into the repo on this date, as reported by Cheryl Yeung). The study notebook, Kaggle exp4-exploratory-steering, version 1, was started on 28 Nov 2026 at about 23:20 Taipei time. Before any generation it printed:
+
+- SHA-256 of diff_vectors.npy: 3c406b1d2ab708c0721dc4d3f968221cbb3d0951ba2363c5084d38b5b6b5f122
+- shape (41, 5120)
+- norm of steering vector (row 25): 90.175
+- prompt hashes match the bundle, repo commit 99849f6
+
+The hash was printed by the notebook before generation. It was written into the repo after the run had started, so the repo does not show that the hash was fixed before the generations; the notebook output does.
