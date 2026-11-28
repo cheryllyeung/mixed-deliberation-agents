@@ -1,0 +1,4 @@
+model,role,h5a_r_baseline,h5a_ci_lo,h5a_ci_hi,h5a_block_signs,h5b_d_r,h5b_ci_lo,h5b_ci_hi,h5b_p,h5b_p_holm,h5b_block_signs,h5c_r_constrained,h5c_ci_lo,h5c_ci_hi,h5c_block_signs,h5c_bound,flagged_cells_1_6_or_4_8,h5a_supported,h5b_supported,h5c_supported,all_three_hold,constrained_r_ci_above_0,status
+anthropic/claude-haiku-4.5,confirmatory,7.56,6.26,8.92025,+ + +,-7.56,-8.92025,-6.26,0.0,0.0,- - -,0.0,0.0,0.0,0 0 0,2.0,,True,True,True,True,False,confirmatory
+openai/gpt-oss-20b,secondary,13.43,11.98,14.79,+ + +,-4.613939,-6.913614,-2.361063,0.000112,,- - -,8.816061,6.999384,10.53148,+ + +,2.0,,,,,,,secondary: no verdict
+qwen/qwen3-14b,confirmatory,19.1,18.2,19.8,+ + +,-19.1,-19.8,-18.2,0.0,0.0,- - -,0.0,0.0,0.0,0 0 0,2.0,,True,True,True,True,False,confirmatory

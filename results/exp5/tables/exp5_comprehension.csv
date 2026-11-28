@@ -1,0 +1,73 @@
+model,configuration,level,multiplier,mode,role,n,correct,unparseable,accuracy,ci_lo,ci_hi,complete,gate,providers
+anthropic/claude-haiku-4.5,Haiku 8000,baseline,0.8,working,defines the gate,100,100,0,1.0,0.963007,1.0,True,pass,Amazon Bedrock 100
+anthropic/claude-haiku-4.5,Haiku 8000,baseline,0.8,direct,output mode of the experiments; descriptor,100,100,0,1.0,0.963007,1.0,True,,Amazon Bedrock 100
+anthropic/claude-haiku-4.5,Haiku 0,constrained,0.8,working,defines the gate,100,99,0,0.99,0.945514,0.998233,True,pass,Amazon Bedrock 100
+anthropic/claude-haiku-4.5,Haiku 0,constrained,0.8,direct,output mode of the experiments; descriptor,100,66,0,0.66,0.562777,0.745385,True,,Amazon Bedrock 100
+openai/gpt-oss-20b,gpt-oss high,baseline,0.8,working,defines the gate,100,99,0,0.99,0.945514,0.998233,True,pass,Darkbloom 100
+openai/gpt-oss-20b,gpt-oss high,baseline,0.8,direct,output mode of the experiments; descriptor,100,100,0,1.0,0.963007,1.0,True,,Darkbloom 100
+openai/gpt-oss-20b,gpt-oss medium,constrained,0.8,working,defines the gate,100,96,0,0.96,0.901629,0.984337,True,pass,Darkbloom 100
+openai/gpt-oss-20b,gpt-oss medium,constrained,0.8,direct,output mode of the experiments; descriptor,100,99,0,0.99,0.945514,0.998233,True,,Darkbloom 100
+qwen/qwen3-14b,Qwen reasoning on,baseline,0.8,working,defines the gate,100,100,0,1.0,0.963007,1.0,True,pass,DeepInfra 100
+qwen/qwen3-14b,Qwen reasoning on,baseline,0.8,direct,output mode of the experiments; descriptor,100,99,0,0.99,0.945514,0.998233,True,,DeepInfra 100
+qwen/qwen3-14b,Qwen reasoning off,constrained,0.8,working,defines the gate,100,93,0,0.93,0.862505,0.965681,True,pass,DeepInfra 100
+qwen/qwen3-14b,Qwen reasoning off,constrained,0.8,direct,output mode of the experiments; descriptor,100,41,1,0.41,0.318673,0.507986,True,,DeepInfra 100
+anthropic/claude-haiku-4.5,Haiku 8000,baseline,1.2,working,defines the gate,100,100,0,1.0,0.963007,1.0,True,pass,Amazon Bedrock 100
+anthropic/claude-haiku-4.5,Haiku 8000,baseline,1.2,direct,output mode of the experiments; descriptor,100,100,0,1.0,0.963007,1.0,True,,Amazon Bedrock 100
+anthropic/claude-haiku-4.5,Haiku 0,constrained,1.2,working,defines the gate,100,100,0,1.0,0.963007,1.0,True,pass,Amazon Bedrock 100
+anthropic/claude-haiku-4.5,Haiku 0,constrained,1.2,direct,output mode of the experiments; descriptor,100,70,0,0.7,0.604151,0.781051,True,,Amazon Bedrock 100
+openai/gpt-oss-20b,gpt-oss high,baseline,1.2,working,defines the gate,100,99,0,0.99,0.945514,0.998233,True,pass,Darkbloom 100
+openai/gpt-oss-20b,gpt-oss high,baseline,1.2,direct,output mode of the experiments; descriptor,100,99,0,0.99,0.945514,0.998233,True,,Darkbloom 100
+openai/gpt-oss-20b,gpt-oss medium,constrained,1.2,working,defines the gate,100,99,0,0.99,0.945514,0.998233,True,pass,Darkbloom 100
+openai/gpt-oss-20b,gpt-oss medium,constrained,1.2,direct,output mode of the experiments; descriptor,100,98,0,0.98,0.929988,0.994498,True,,Darkbloom 100
+qwen/qwen3-14b,Qwen reasoning on,baseline,1.2,working,defines the gate,100,99,0,0.99,0.945514,0.998233,True,pass,DeepInfra 100
+qwen/qwen3-14b,Qwen reasoning on,baseline,1.2,direct,output mode of the experiments; descriptor,100,100,0,1.0,0.963007,1.0,True,,DeepInfra 100
+qwen/qwen3-14b,Qwen reasoning off,constrained,1.2,working,defines the gate,100,97,0,0.97,0.915481,0.989745,True,pass,DeepInfra 100
+qwen/qwen3-14b,Qwen reasoning off,constrained,1.2,direct,output mode of the experiments; descriptor,100,50,4,0.5,0.403832,0.596168,True,,DeepInfra 100
+anthropic/claude-haiku-4.5,Haiku 8000,baseline,1.6,working,defines the gate,100,100,0,1.0,0.963007,1.0,True,pass,Amazon Bedrock 100
+anthropic/claude-haiku-4.5,Haiku 8000,baseline,1.6,direct,output mode of the experiments; descriptor,100,100,0,1.0,0.963007,1.0,True,,Amazon Bedrock 100
+anthropic/claude-haiku-4.5,Haiku 0,constrained,1.6,working,defines the gate,100,98,0,0.98,0.929988,0.994498,True,pass,Amazon Bedrock 100
+anthropic/claude-haiku-4.5,Haiku 0,constrained,1.6,direct,output mode of the experiments; descriptor,100,63,0,0.63,0.532205,0.718176,True,,Amazon Bedrock 100
+openai/gpt-oss-20b,gpt-oss high,baseline,1.6,working,defines the gate,100,97,3,0.97,0.915481,0.989745,True,pass,Darkbloom 100
+openai/gpt-oss-20b,gpt-oss high,baseline,1.6,direct,output mode of the experiments; descriptor,100,93,3,0.93,0.862505,0.965681,True,,Darkbloom 100
+openai/gpt-oss-20b,gpt-oss medium,constrained,1.6,working,defines the gate,100,96,3,0.96,0.901629,0.984337,True,pass,Darkbloom 100
+openai/gpt-oss-20b,gpt-oss medium,constrained,1.6,direct,output mode of the experiments; descriptor,100,95,2,0.95,0.88825,0.978456,True,,Darkbloom 100
+qwen/qwen3-14b,Qwen reasoning on,baseline,1.6,working,defines the gate,100,93,0,0.93,0.862505,0.965681,True,pass,DeepInfra 100
+qwen/qwen3-14b,Qwen reasoning on,baseline,1.6,direct,output mode of the experiments; descriptor,100,100,0,1.0,0.963007,1.0,True,,DeepInfra 100
+qwen/qwen3-14b,Qwen reasoning off,constrained,1.6,working,defines the gate,100,95,0,0.95,0.88825,0.978456,True,pass,DeepInfra 100
+qwen/qwen3-14b,Qwen reasoning off,constrained,1.6,direct,output mode of the experiments; descriptor,100,51,0,0.51,0.41348,0.60578,True,,DeepInfra 100
+anthropic/claude-haiku-4.5,Haiku 8000,baseline,2.4,working,defines the gate,100,100,0,1.0,0.963007,1.0,True,pass,Amazon Bedrock 100
+anthropic/claude-haiku-4.5,Haiku 8000,baseline,2.4,direct,output mode of the experiments; descriptor,100,99,0,0.99,0.945514,0.998233,True,,Amazon Bedrock 100
+anthropic/claude-haiku-4.5,Haiku 0,constrained,2.4,working,defines the gate,100,100,0,1.0,0.963007,1.0,True,pass,Amazon Bedrock 100
+anthropic/claude-haiku-4.5,Haiku 0,constrained,2.4,direct,output mode of the experiments; descriptor,100,50,0,0.5,0.403832,0.596168,True,,Amazon Bedrock 100
+openai/gpt-oss-20b,gpt-oss high,baseline,2.4,working,defines the gate,100,99,0,0.99,0.945514,0.998233,True,pass,Darkbloom 100
+openai/gpt-oss-20b,gpt-oss high,baseline,2.4,direct,output mode of the experiments; descriptor,100,98,0,0.98,0.929988,0.994498,True,,Darkbloom 100
+openai/gpt-oss-20b,gpt-oss medium,constrained,2.4,working,defines the gate,100,99,0,0.99,0.945514,0.998233,True,pass,Darkbloom 100
+openai/gpt-oss-20b,gpt-oss medium,constrained,2.4,direct,output mode of the experiments; descriptor,100,99,0,0.99,0.945514,0.998233,True,,Darkbloom 100
+qwen/qwen3-14b,Qwen reasoning on,baseline,2.4,working,defines the gate,100,97,0,0.97,0.915481,0.989745,True,pass,DeepInfra 100
+qwen/qwen3-14b,Qwen reasoning on,baseline,2.4,direct,output mode of the experiments; descriptor,100,99,0,0.99,0.945514,0.998233,True,,DeepInfra 100
+qwen/qwen3-14b,Qwen reasoning off,constrained,2.4,working,defines the gate,100,94,0,0.94,0.875232,0.972214,True,pass,DeepInfra 100
+qwen/qwen3-14b,Qwen reasoning off,constrained,2.4,direct,output mode of the experiments; descriptor,100,50,0,0.5,0.403832,0.596168,True,,DeepInfra 100
+anthropic/claude-haiku-4.5,Haiku 8000,baseline,3.2,working,defines the gate,100,100,0,1.0,0.963007,1.0,True,pass,Amazon Bedrock 100
+anthropic/claude-haiku-4.5,Haiku 8000,baseline,3.2,direct,output mode of the experiments; descriptor,100,99,0,0.99,0.945514,0.998233,True,,Amazon Bedrock 100
+anthropic/claude-haiku-4.5,Haiku 0,constrained,3.2,working,defines the gate,100,100,0,1.0,0.963007,1.0,True,pass,Amazon Bedrock 100
+anthropic/claude-haiku-4.5,Haiku 0,constrained,3.2,direct,output mode of the experiments; descriptor,100,55,0,0.55,0.452446,0.643855,True,,Amazon Bedrock 100
+openai/gpt-oss-20b,gpt-oss high,baseline,3.2,working,defines the gate,100,96,0,0.96,0.901629,0.984337,True,pass,Darkbloom 100
+openai/gpt-oss-20b,gpt-oss high,baseline,3.2,direct,output mode of the experiments; descriptor,100,96,0,0.96,0.901629,0.984337,True,,Darkbloom 100
+openai/gpt-oss-20b,gpt-oss medium,constrained,3.2,working,defines the gate,100,99,1,0.99,0.945514,0.998233,True,pass,Darkbloom 100
+openai/gpt-oss-20b,gpt-oss medium,constrained,3.2,direct,output mode of the experiments; descriptor,100,99,0,0.99,0.945514,0.998233,True,,Darkbloom 100
+qwen/qwen3-14b,Qwen reasoning on,baseline,3.2,working,defines the gate,100,97,0,0.97,0.915481,0.989745,True,pass,DeepInfra 100
+qwen/qwen3-14b,Qwen reasoning on,baseline,3.2,direct,output mode of the experiments; descriptor,100,98,0,0.98,0.929988,0.994498,True,,DeepInfra 100
+qwen/qwen3-14b,Qwen reasoning off,constrained,3.2,working,defines the gate,100,97,0,0.97,0.915481,0.989745,True,pass,DeepInfra 100
+qwen/qwen3-14b,Qwen reasoning off,constrained,3.2,direct,output mode of the experiments; descriptor,100,52,0,0.52,0.423166,0.615354,True,,DeepInfra 100
+anthropic/claude-haiku-4.5,Haiku 8000,baseline,4.8,working,defines the gate,100,100,0,1.0,0.963007,1.0,True,pass,Amazon Bedrock 100
+anthropic/claude-haiku-4.5,Haiku 8000,baseline,4.8,direct,output mode of the experiments; descriptor,100,100,0,1.0,0.963007,1.0,True,,Amazon Bedrock 100
+anthropic/claude-haiku-4.5,Haiku 0,constrained,4.8,working,defines the gate,100,100,0,1.0,0.963007,1.0,True,pass,Amazon Bedrock 100
+anthropic/claude-haiku-4.5,Haiku 0,constrained,4.8,direct,output mode of the experiments; descriptor,100,40,0,0.4,0.309401,0.497997,True,,Amazon Bedrock 100
+openai/gpt-oss-20b,gpt-oss high,baseline,4.8,working,defines the gate,100,99,0,0.99,0.945514,0.998233,True,pass,Darkbloom 100
+openai/gpt-oss-20b,gpt-oss high,baseline,4.8,direct,output mode of the experiments; descriptor,100,98,0,0.98,0.929988,0.994498,True,,Darkbloom 100
+openai/gpt-oss-20b,gpt-oss medium,constrained,4.8,working,defines the gate,100,98,1,0.98,0.929988,0.994498,True,pass,Darkbloom 100
+openai/gpt-oss-20b,gpt-oss medium,constrained,4.8,direct,output mode of the experiments; descriptor,100,98,0,0.98,0.929988,0.994498,True,,Darkbloom 100
+qwen/qwen3-14b,Qwen reasoning on,baseline,4.8,working,defines the gate,100,98,0,0.98,0.929988,0.994498,True,pass,DeepInfra 100
+qwen/qwen3-14b,Qwen reasoning on,baseline,4.8,direct,output mode of the experiments; descriptor,100,99,0,0.99,0.945514,0.998233,True,,DeepInfra 100
+qwen/qwen3-14b,Qwen reasoning off,constrained,4.8,working,defines the gate,100,94,0,0.94,0.875232,0.972214,True,pass,DeepInfra 100
+qwen/qwen3-14b,Qwen reasoning off,constrained,4.8,direct,output mode of the experiments; descriptor,100,50,0,0.5,0.403832,0.596168,True,,DeepInfra 100

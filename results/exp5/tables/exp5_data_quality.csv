@@ -1,0 +1,37 @@
+model,cell,level,multiplier,units_planned,units_done,units_valid,agents_excluded_invalid,agents_excluded_other_provider,units_analysed,decision_calls,calls_parse_failed,invalid_rate,flag_invalid_over_5pct,providers,pinned_provider,calls_from_other_provider,units_resumed_pass,failed_attempts
+anthropic/claude-haiku-4.5,mult_0.8_baseline,baseline,0.8,100,100,100,0,0,100,100,0,0.0,False,Amazon Bedrock 100,not pinned,0,0,
+anthropic/claude-haiku-4.5,mult_0.8_constrained,constrained,0.8,100,100,100,0,0,100,100,0,0.0,False,Amazon Bedrock 100,not pinned,0,0,attempt_connection 1; attempt_timeout 1
+anthropic/claude-haiku-4.5,mult_1.2_baseline,baseline,1.2,100,100,100,0,0,100,100,0,0.0,False,Amazon Bedrock 100,not pinned,0,0,
+anthropic/claude-haiku-4.5,mult_1.2_constrained,constrained,1.2,100,100,100,0,0,100,100,0,0.0,False,Amazon Bedrock 100,not pinned,0,0,attempt_timeout 1
+anthropic/claude-haiku-4.5,mult_1.6_baseline,baseline,1.6,100,100,100,0,0,100,100,0,0.0,False,Amazon Bedrock 100,not pinned,0,0,
+anthropic/claude-haiku-4.5,mult_1.6_constrained,constrained,1.6,100,100,100,0,0,100,100,0,0.0,False,Amazon Bedrock 100,not pinned,0,0,attempt_timeout 1
+anthropic/claude-haiku-4.5,mult_2.4_baseline,baseline,2.4,100,100,100,0,0,100,100,0,0.0,False,Amazon Bedrock 100,not pinned,0,0,
+anthropic/claude-haiku-4.5,mult_2.4_constrained,constrained,2.4,100,100,100,0,0,100,100,0,0.0,False,Amazon Bedrock 100,not pinned,0,0,
+anthropic/claude-haiku-4.5,mult_3.2_baseline,baseline,3.2,100,100,100,0,0,100,100,0,0.0,False,Amazon Bedrock 100,not pinned,0,0,attempt_timeout 1
+anthropic/claude-haiku-4.5,mult_3.2_constrained,constrained,3.2,100,100,100,0,0,100,100,0,0.0,False,Amazon Bedrock 100,not pinned,0,0,
+anthropic/claude-haiku-4.5,mult_4.8_baseline,baseline,4.8,100,100,100,0,0,100,100,0,0.0,False,Amazon Bedrock 99; Anthropic 1,not pinned,0,0,attempt_connection 2
+anthropic/claude-haiku-4.5,mult_4.8_constrained,constrained,4.8,100,100,100,0,0,100,100,0,0.0,False,Amazon Bedrock 100,not pinned,0,0,
+openai/gpt-oss-20b,mult_0.8_baseline,baseline,0.8,100,100,100,0,0,100,100,0,0.0,False,Darkbloom 100,Darkbloom,0,0,attempt_connection 1; attempt_timeout 1
+openai/gpt-oss-20b,mult_0.8_constrained,constrained,0.8,100,100,100,0,0,100,100,0,0.0,False,Darkbloom 100,Darkbloom,0,0,attempt_timeout 1
+openai/gpt-oss-20b,mult_1.2_baseline,baseline,1.2,100,100,100,0,0,100,100,0,0.0,False,Darkbloom 100,Darkbloom,0,0,attempt_timeout 1
+openai/gpt-oss-20b,mult_1.2_constrained,constrained,1.2,100,100,100,0,0,100,100,0,0.0,False,Darkbloom 100,Darkbloom,0,0,
+openai/gpt-oss-20b,mult_1.6_baseline,baseline,1.6,100,100,100,0,0,100,100,0,0.0,False,Darkbloom 100,Darkbloom,0,0,attempt_connection 2
+openai/gpt-oss-20b,mult_1.6_constrained,constrained,1.6,100,100,100,0,0,100,100,0,0.0,False,Darkbloom 100,Darkbloom,0,0,
+openai/gpt-oss-20b,mult_2.4_baseline,baseline,2.4,100,100,100,0,0,100,100,0,0.0,False,Darkbloom 100,Darkbloom,0,0,
+openai/gpt-oss-20b,mult_2.4_constrained,constrained,2.4,100,100,100,0,0,100,100,0,0.0,False,Darkbloom 100,Darkbloom,0,0,
+openai/gpt-oss-20b,mult_3.2_baseline,baseline,3.2,100,100,100,0,0,100,100,0,0.0,False,Darkbloom 100,Darkbloom,0,0,
+openai/gpt-oss-20b,mult_3.2_constrained,constrained,3.2,100,100,100,0,0,100,100,0,0.0,False,Darkbloom 100,Darkbloom,0,0,attempt_timeout 2
+openai/gpt-oss-20b,mult_4.8_baseline,baseline,4.8,100,100,100,0,0,100,100,0,0.0,False,Darkbloom 100,Darkbloom,0,0,
+openai/gpt-oss-20b,mult_4.8_constrained,constrained,4.8,100,100,99,1,0,99,100,1,0.01,False,Darkbloom 100,Darkbloom,0,0,
+qwen/qwen3-14b,mult_0.8_baseline,baseline,0.8,100,100,100,0,0,100,100,0,0.0,False,DeepInfra 100,DeepInfra,0,0,
+qwen/qwen3-14b,mult_0.8_constrained,constrained,0.8,100,100,100,0,0,100,100,0,0.0,False,DeepInfra 100,DeepInfra,0,0,
+qwen/qwen3-14b,mult_1.2_baseline,baseline,1.2,100,100,100,0,0,100,100,0,0.0,False,DeepInfra 100,DeepInfra,0,0,attempt_timeout 1
+qwen/qwen3-14b,mult_1.2_constrained,constrained,1.2,100,100,100,0,0,100,100,0,0.0,False,DeepInfra 100,DeepInfra,0,0,attempt_connection 1; attempt_timeout 1
+qwen/qwen3-14b,mult_1.6_baseline,baseline,1.6,100,100,100,0,0,100,100,0,0.0,False,DeepInfra 100,DeepInfra,0,0,
+qwen/qwen3-14b,mult_1.6_constrained,constrained,1.6,100,100,100,0,0,100,100,0,0.0,False,DeepInfra 100,DeepInfra,0,0,
+qwen/qwen3-14b,mult_2.4_baseline,baseline,2.4,100,100,100,0,0,100,100,0,0.0,False,DeepInfra 100,DeepInfra,0,0,
+qwen/qwen3-14b,mult_2.4_constrained,constrained,2.4,100,100,100,0,0,100,100,0,0.0,False,DeepInfra 100,DeepInfra,0,0,attempt_connection 1
+qwen/qwen3-14b,mult_3.2_baseline,baseline,3.2,100,100,100,0,0,100,100,0,0.0,False,DeepInfra 100,DeepInfra,0,0,
+qwen/qwen3-14b,mult_3.2_constrained,constrained,3.2,100,100,100,0,0,100,100,0,0.0,False,DeepInfra 100,DeepInfra,0,0,
+qwen/qwen3-14b,mult_4.8_baseline,baseline,4.8,100,100,100,0,0,100,100,0,0.0,False,DeepInfra 100,DeepInfra,0,0,
+qwen/qwen3-14b,mult_4.8_constrained,constrained,4.8,100,100,100,0,0,100,100,0,0.0,False,DeepInfra 100,DeepInfra,0,0,attempt_timeout 1

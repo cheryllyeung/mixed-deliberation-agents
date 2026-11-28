@@ -1,0 +1,71 @@
+{
+  "git_commit": "78a92e04714e474d6a840498c646de1fa106ddb3",
+  "run_starts": [
+    {
+      "ts": 1795833630.211267,
+      "experiment": "exp5",
+      "git_commit": "78a92e04714e474d6a840498c646de1fa106ddb3",
+      "tag": "exp5-frozen",
+      "tag_commit": "927614e6ad83cdb408bad4e0cac1ff41a8002ca4",
+      "key": {
+        "limit": 20,
+        "usage": 3.375436054,
+        "limit_remaining": 16.624563946
+      }
+    }
+  ],
+  "tag": {
+    "name": "exp5-frozen",
+    "commit": "927614e6ad83cdb408bad4e0cac1ff41a8002ca4"
+  },
+  "records": 3600,
+  "code_sha256": {
+    "scripts/run_exp5_analysis.py": "d6ddc2e83ceedd21782d595909bb10267a00338b506a7324b0349753c5b333d8",
+    "analysis/exp5.py": "4dfc3ce6744a7ea62dfb7f25bcba6c877d250f501c10fa437abc2cb7e82884f6",
+    "configs/exp5.yaml": "8e336a9f61fd7e03b7d15a58577d5edd1524d501dc291ee19b4a17e8c623a689",
+    "prereg_exp5.md": "0d8669d9bc12d2e11b3379ccfea7950a9d0bb6a9f2ee74c5415156bf805c596e"
+  },
+  "inputs_sha256": {
+    "runs/main/exp5/results.jsonl": "c2ae15ee7314f514efc6c0eda805f07adbfdbccd89a1d8ec132e4f825d5e3f03",
+    "runs/main/exp5/calls_anthropic_claude-haiku-4.5.jsonl": "bc601f7e535f23aa441d763a695c7f9e159caca8167d2f048a3a8fa87d5e4a5d",
+    "runs/main/exp5/calls_openai_gpt-oss-20b.jsonl": "e1df94c9b33857fd59d9cac6892e5d6523ccf9d048c30ac68c8608301bddd88b",
+    "runs/main/exp5/calls_qwen_qwen3-14b.jsonl": "5911336d80fac86cce89bbd330d7ad628614917a44f537c65597b9e8c2ac9f3f",
+    "runs/pilot/comprehension_anthropic_claude-haiku-4.5.jsonl": "b71ec78436ce45e71eec7527b8ae2aa48124789035bfb8bdd8f9edd3dab07204",
+    "runs/pilot/comprehension_openai_gpt-4o-mini.jsonl": "f681ea4e8d895ffcda8ee4e53318e4ecc17cc8f5526c7cca03b0c68f66ce92db",
+    "runs/pilot/comprehension_openai_gpt-oss-20b.jsonl": "0254f5295cd2d11a3dc7e43d2d06d4e074c5ec178c2c3bc154a6d9b765db3333",
+    "runs/pilot/comprehension_openai_gpt-oss-20b_darkbloom.jsonl": "0a65e2129522ad664dcc60c6edb6141d89d021fdd92da6cea03947b6e13ce0c4",
+    "runs/pilot/comprehension_qwen_qwen3-14b.jsonl": "0a32d98726b4caa259885b54ed9ca4a1b9f53a2bdd2f8f4ab01bbf2b3aa76e1f"
+  },
+  "bootstrap": {
+    "resamples": 5000,
+    "seed": 0,
+    "ci": "percentile, 95%",
+    "resampling": "within block and cell"
+  },
+  "holm_family": [
+    "anthropic/claude-haiku-4.5",
+    "qwen/qwen3-14b"
+  ],
+  "h5c_bound": 2.0,
+  "gate": 0.9,
+  "frozen_gate_window_utc8": [
+    "2026-11-24 22:30",
+    "2026-11-24 23:00"
+  ],
+  "gate_records_left_out": {
+    "other_provider": 0,
+    "rerun_at_1.6_not_used": 0
+  },
+  "python": "3.14.6",
+  "pandas": "3.1.1",
+  "tables": [
+    "exp5_cells.csv",
+    "exp5_comprehension.csv",
+    "exp5_data_quality.csv",
+    "exp5_level_difference.csv",
+    "exp5_manipulation_check.csv",
+    "exp5_reasoning_tokens.csv",
+    "exp5_response.csv",
+    "exp5_verdicts.csv"
+  ]
+}

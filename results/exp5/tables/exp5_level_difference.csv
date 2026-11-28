@@ -1,0 +1,4 @@
+model,role,d_r,d_r_ci_lo,d_r_ci_hi,d_r_ci_excludes_0,d_r_block0,d_r_block1,d_r_block2,d_r_block_signs,d_r_same_sign_all_blocks,d_slope,d_slope_ci_lo,d_slope_ci_hi,d_slope_ci_excludes_0,d_slope_block0,d_slope_block1,d_slope_block2,d_slope_block_signs,d_slope_same_sign_all_blocks,d_r_p,d_r_p_holm,d_r_holm_p_below_05,holm_family_size
+anthropic/claude-haiku-4.5,confirmatory,-7.56,-8.92025,-6.26,True,-7.588235,-7.060606,-8.030303,- - -,True,-7.425666,-8.64431,-6.271659,True,-7.261074,-6.089955,-8.930956,- - -,True,0.0,5.468309397066564e-25,True,2.0
+openai/gpt-oss-20b,secondary,-4.613939,-6.913614,-2.361063,True,-3.881462,-4.787879,-5.242424,- - -,True,-3.630213,-5.515111,-1.739577,True,-3.739708,-3.24015,-3.934992,- - -,True,0.000112,,,
+qwen/qwen3-14b,confirmatory,-19.1,-19.8,-18.2,True,-17.941176,-20.0,-19.393939,- - -,True,-17.174334,-17.738499,-16.430993,True,-16.258368,-17.917676,-17.374716,- - -,True,0.0,2.3240122758570707e-163,True,2.0
