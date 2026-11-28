@@ -862,3 +862,42 @@ repository, before the code changes below and before any Exp. 5 data.
   real run. The key itself is never written.
 - notes/exp4_local_pilot_20261127.md holds the log of the local pilot named in prereg_exp5.md §0. The pilot
   was run by Cheryl Yeung outside this repository; the note records it as she reported it.
+
+---
+
+## D12. Exp. 5 comprehension gate interrupted when the laptop went to sleep; resumed on wake
+
+**Date.** 28 Nov 2026. Written at 10:35 (UTC+8), after the gate had finished and before its logs were committed.
+No Exp. 5 main-run data exist at this time; the main run has not been started.
+
+**What happened.** The gate of prereg_exp5.md §6 (5 new multipliers × 6 configurations × 2 modes = 60 gates of
+100 answers) was started on 28 Nov 2026 at 00:11:59 (UTC+8), after the tag `exp5-frozen` (commit `927614e`) had
+been made and pushed, with `nohup caffeinate -d -i -m -s bash scripts/run_exp5_gate.sh`, on battery (46%). At
+00:36:35 the laptop went to sleep because the lid was closed ("Clamshell Sleep" in the power log; `caffeinate`
+does not prevent it). It woke at 09:55:44 when the lid was opened. The processes were not killed: they continued
+by themselves on wake, and the gates that had stopped on a connection error were completed by the second pass of
+the same script. Nobody restarted anything. The run finished at 10:29:04.
+
+**Counts.**
+
+- Before the sleep (00:12 to 00:36): 3,857 answers. After the wake (09:55 to 10:29): 2,143 answers.
+- 36 gates were answered entirely before the sleep (all 20 Haiku gates, finished at 00:23), 17 entirely after
+  the wake, and 7 have answers on both sides of it: gpt-oss high at 2.4 (working, 66 + 34), at 3.2 (working,
+  7 + 93) and at 3.2 (direct, 1 + 99); Qwen reasoning off at 1.2 (working, 40 + 60; direct, 53 + 47); Qwen
+  reasoning on at 1.2 (direct, 87 + 13) and at 2.4 (working, 3 + 97).
+- 17 calls ended in `ConnectionFailed` (no network during or just after the sleep); each stopped its gate, and
+  the gate was resumed from its log. No HTTP 429, no payment error, no answer from a provider other than the
+  expected one (Amazon Bedrock 2,000, Darkbloom 2,000, DeepInfra 2,000).
+- Every one of the 60 gates has exactly 100 answers, each pass and question once. Nothing was run twice and
+  nothing is pooled.
+
+**Against the addendum.** prereg_exp5.md §8 says an interruption is written to `deviations.md` by hand before
+the run is resumed. That was not possible here: the run resumed by itself when the laptop woke, and this entry
+is written after it finished. The rule is kept for the main run, which is started only with the lid open.
+
+**Expected impact.** None on the design. The gate decides only whether a configuration is used as confirmatory
+at a multiplier; a gate whose answers come from two stretches of time nine hours apart is still one run of 100
+answers on the same pinned provider. The seven split gates are named above so that they can be checked.
+
+**Key.** `python scripts/check_key.py` after the gate: limit 20 USD, usage 3.38 USD, `limit_remaining` 16.62 USD
+(usage before the gate 0.09 USD).
