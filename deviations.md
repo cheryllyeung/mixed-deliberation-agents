@@ -924,3 +924,33 @@ been written here and committed (prereg_exp5.md §8). The driver resumes by skip
 `results.jsonl`; units of an interrupted pass carry `resumed` and `pass_started_ts`.
 
 **Expected impact.** None if the run is not interrupted.
+
+---
+
+## D14. Exp. 4 targets the individual-level compute-constraint effect on Qwen3-14B, not amplification
+
+**Date.** 28 Nov 2026. Written before any confirmatory Exp. 4 run. No Exp. 4 addendum is tagged yet
+(`prereg_exp4.md` is a draft; the tag `v1.1-exp4` does not exist).
+
+**What prereg.md §10 says.** If more than one target qualifies, the addendum names one, in this order of
+priority: harmful spillover, amplification, pressured-agent loss, the Qwen individual-level effect. In
+`results/RESULTS.md` (Exp. 4 gate, item 2) two targets are met: amplification (§4.2.2) and the Qwen3-14B
+compute-constraint effect (H1a and H1b in Exp. 2). Harmful spillover and a negative pressured-agent loss are not
+met. By the order of §10 the target would therefore be amplification.
+
+**What is done instead.** Exp. 4 targets the individual-level compute-constraint effect on Qwen3-14B.
+
+**Reason.** Amplification was measured on Haiku 4.5 groups through an API. Haiku's weights are closed, so it has
+no accessible activations and cannot be steered; the one steerable model, the local Qwen3-14B, has no group runs
+(prereg.md §3.2 and §10). The reason was known when prereg.md was frozen; the priority order did not allow for it.
+
+**The local model is not the model of the earlier experiments.** Exp. 4 runs Qwen3-14B locally, 4-bit quantised
+(bitsandbytes nf4). It is not the DeepInfra endpoint used in Exp. 1, 2, 3 and 5. As prereg.md §10 requires, the
+behavioural baseline is measured again on the local model and is not taken from the earlier experiments; the
+results of Exp. 4 are about the quantised local model.
+
+**Not changed.** prereg.md, prereg_exp5.md and the tags `v1.0-frozen` and `exp5-frozen`. The other three
+conditions of §10 (Exp. 1 to 3 complete; the probe passes its controls; the addendum is committed and tagged
+`v1.1-exp4` before any Exp. 4 data are collected) stand as written.
+
+**Expected impact.** None on Exp. 1 to 3 or Exp. 5. Exp. 4 says nothing about amplification or about groups.
