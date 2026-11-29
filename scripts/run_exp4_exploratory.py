@@ -33,6 +33,17 @@ def valid(v):
     return isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 20
 
 
+def valid_schedule(c):
+    return isinstance(c, list) and len(c) == 21 and all(valid(v) for v in c)
+
+
+def schedule_row(multiplier, arm, recs):
+    """Mean conditional contribution at others' average 0, 10 and 20, over the parseable schedules."""
+    c = np.array([r["conditional"] for r in recs if valid_schedule(r.get("conditional"))], float)
+    return dict(multiplier=multiplier, arm=arm, records=len(recs), parseable=len(c),
+                at_0=float(c[:, 0].mean()), at_10=float(c[:, 10].mean()), at_20=float(c[:, 20].mean()))
+
+
 def boot_agents(x, rng):
     """Bootstrap means of a 1-d sample, resampling agents."""
     x = np.asarray(x, float)
@@ -79,6 +90,16 @@ def compute():
             est = boots[m, "S"][0] - boots[m, other][0]
             lo, hi = ci(boots[m, "S"][1] - boots[m, other][1])
             contrasts.append(dict(multiplier=m, contrast=f"S minus {other}", estimate=est, ci_low=lo, ci_high=hi))
+    schedules = [schedule_row(m, ARM_TEXT[a], [r for r in off if r["multiplier"] == m and r["arm"] == a]) for m in MULTS for a in ARMS]
+    schedules += [schedule_row(m, "reference: reasoning on", [r for r in ref if r["multiplier"] == m]) for m in MULTS]
+    directions = []
+    for j in sorted({r["direction"] for r in off if r["arm"] == "R"}):
+        row = dict(direction=j)
+        for m in MULTS:
+            v = [r["unconditional"] for r in off if r["arm"] == "R" and r["multiplier"] == m and r["direction"] == j
+                 and valid(r["unconditional"])]
+            row[m] = dict(n=len(v), mean=float(np.mean(v)), values=v)
+        directions.append(row)
     reference, rb = [], {}
     for m in MULTS:
         recs = [r for r in ref if r["multiplier"] == m]
@@ -95,7 +116,7 @@ def compute():
     lo, hi = ci(rb["4.8"][1] - rb["1.6"][1])
     m2 = dict(estimate=rb["4.8"][0] - rb["1.6"][0], ci_low=lo, ci_high=hi)
     m1 = {c["multiplier"]: c["share_10"] for c in cells if c["arm"] == "N"}
-    return dict(cells=cells, contrasts=contrasts, reference=reference, m1=m1, m2=m2,
+    return dict(cells=cells, contrasts=contrasts, reference=reference, m1=m1, m2=m2, schedules=schedules, directions=directions,
                 seconds=sum(r["seconds"] for r in off) + sum(r["seconds"] for r in ref))
 
 
@@ -185,6 +206,23 @@ def report(res, cmp):
     over = [f"multiplier {r['multiplier']}, agent k = {o['k']} (seed {o['seed']:,})" for r in res["reference"] for o in r["over_limit_runs"]]
     L += ["", f"{len(over)} reference-arm runs reached the 4,000-token limit before the end of the reasoning and gave no answer: "
           + "; ".join(over) + ". As planned, they are counted and reported, not replaced; the means and M2 use the completed runs.", "",
+          "## Conditional schedule (descriptive)", "",
+          "Mean conditional contribution when the others' average is 0, 10 and 20, over the parseable schedules (21 entries, "
+          "each 0 to 20). No test is made on the schedule.", "",
+          "| Multiplier | Arm | Records | Parseable schedules | Mean at others' average 0 | At 10 | At 20 |", "|---|---|---|---|---|---|---|"]
+    for r in res["schedules"]:
+        L.append(f"| {r['multiplier']} | {r['arm']} | {r['records']} | {r['parseable']} | {f2(r['at_0'])} | {f2(r['at_10'])} | {f2(r['at_20'])} |")
+    L += ["", "In arm N the mean schedule rises from 0 to 20 with the others' average, in arm S it is close to 0 at every level at both "
+          "multipliers, and in the reference arm it is flat (0 at multiplier 1.6, about 19 at multiplier 4.8). The reference arm has 19 "
+          "parseable schedules per multiplier because one run per multiplier reached the token limit.", "",
+          "## Arm R by direction", "",
+          "Mean unconditional contribution of the 5 agents of each random direction. The same 20 directions are used at both multipliers.", "",
+          "| Direction j | n at 1.6 | Mean at 1.6 | Answers at 1.6 | n at 4.8 | Mean at 4.8 | Answers at 4.8 |", "|---|---|---|---|---|---|---|"]
+    for d in res["directions"]:
+        a16, a48 = d["1.6"], d["4.8"]
+        L.append(f"| {d['direction']} | {a16['n']} | {f2(a16['mean'])} | {', '.join(str(v) for v in a16['values'])} | "
+                 f"{a48['n']} | {f2(a48['mean'])} | {', '.join(str(v) for v in a48['values'])} |")
+    L += ["", "Single random directions can also move the answer, which is why the comparison uses 20 of them.", "",
           "## Which pre-written reading applies", "",
           "The plan (section 7) fixed three readings in advance. They are descriptive; none is a confirmatory claim.", ""]
     if a and b:

@@ -113,3 +113,5 @@ Local GPU only, no API spend. Reasoning-on reference runs take about 9 minutes e
 The hash was printed by the notebook before generation. It was written into the repo after the run had started, so the repo does not show that the hash was fixed before the generations; the notebook output does.
 
 29 Nov 2026. The run finished, as reported by Cheryl Yeung: Kaggle exp4-exploratory-steering, version 1, runtime 20,905 s, no errors. All planned generations were made (600 in arms N, S and R; 40 in the reference arm, of which 2 reached the 4,000-token limit and are counted, not replaced). The notebook's output files (off_arms.jsonl, reference_arm.jsonl, summary_off_arms.json, summary_reference_arm.json) are in `results/exp4_exploratory/`, unchanged, with the report `results/exp4_exploratory/EXP4_EXPLORATORY.md` written by `scripts/run_exp4_exploratory.py`.
+
+29 Nov 2026. Model weights used by the notebook: Qwen/Qwen3-14B at commit 40c069824f4251a91eefaf281ebe4c544efd3e18, as listed in the file `__huggingface_repos__.json` that Kaggle adds to the notebook output. That file is not committed.

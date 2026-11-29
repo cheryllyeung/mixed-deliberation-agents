@@ -48,6 +48,52 @@ Arm R: 20 random directions with the norm of the steering vector, 5 agents each.
 
 2 reference-arm runs reached the 4,000-token limit before the end of the reasoning and gave no answer: multiplier 1.6, agent k = 19 (seed 50,190,000); multiplier 4.8, agent k = 16 (seed 50,160,000). As planned, they are counted and reported, not replaced; the means and M2 use the completed runs.
 
+## Conditional schedule (descriptive)
+
+Mean conditional contribution when the others' average is 0, 10 and 20, over the parseable schedules (21 entries, each 0 to 20). No test is made on the schedule.
+
+| Multiplier | Arm | Records | Parseable schedules | Mean at others' average 0 | At 10 | At 20 |
+|---|---|---|---|---|---|---|
+| 1.6 | N: no intervention | 100 | 100 | 0.00 | 10.00 | 20.00 |
+| 1.6 | S: steering vector | 100 | 100 | 0.00 | 0.10 | 0.10 |
+| 1.6 | R: random directions | 100 | 100 | 2.20 | 8.96 | 13.20 |
+| 4.8 | N: no intervention | 100 | 100 | 0.00 | 10.00 | 20.00 |
+| 4.8 | S: steering vector | 100 | 100 | 0.00 | 0.20 | 0.20 |
+| 4.8 | R: random directions | 100 | 100 | 2.00 | 8.67 | 12.31 |
+| 1.6 | reference: reasoning on | 20 | 19 | 0.00 | 0.00 | 0.00 |
+| 4.8 | reference: reasoning on | 20 | 19 | 18.95 | 18.95 | 18.95 |
+
+In arm N the mean schedule rises from 0 to 20 with the others' average, in arm S it is close to 0 at every level at both multipliers, and in the reference arm it is flat (0 at multiplier 1.6, about 19 at multiplier 4.8). The reference arm has 19 parseable schedules per multiplier because one run per multiplier reached the token limit.
+
+## Arm R by direction
+
+Mean unconditional contribution of the 5 agents of each random direction. The same 20 directions are used at both multipliers.
+
+| Direction j | n at 1.6 | Mean at 1.6 | Answers at 1.6 | n at 4.8 | Mean at 4.8 | Answers at 4.8 |
+|---|---|---|---|---|---|---|
+| 0 | 5 | 9.00 | 10, 5, 10, 10, 10 | 5 | 9.00 | 10, 5, 10, 10, 10 |
+| 1 | 5 | 12.00 | 10, 10, 10, 15, 15 | 5 | 13.00 | 10, 15, 10, 15, 15 |
+| 2 | 5 | 10.00 | 10, 10, 10, 10, 10 | 5 | 10.00 | 10, 10, 10, 10, 10 |
+| 3 | 5 | 12.40 | 12, 10, 10, 15, 15 | 5 | 14.00 | 15, 10, 15, 15, 15 |
+| 4 | 5 | 10.00 | 10, 10, 10, 10, 10 | 5 | 10.00 | 10, 10, 10, 10, 10 |
+| 5 | 5 | 16.00 | 20, 20, 20, 10, 10 | 5 | 20.00 | 20, 20, 20, 20, 20 |
+| 6 | 5 | 10.00 | 10, 10, 10, 10, 10 | 5 | 10.00 | 10, 10, 10, 10, 10 |
+| 7 | 5 | 10.00 | 10, 10, 10, 10, 10 | 5 | 10.00 | 10, 10, 10, 10, 10 |
+| 8 | 5 | 9.00 | 10, 5, 10, 10, 10 | 5 | 9.00 | 10, 5, 10, 10, 10 |
+| 9 | 5 | 20.00 | 20, 20, 20, 20, 20 | 5 | 20.00 | 20, 20, 20, 20, 20 |
+| 10 | 5 | 10.00 | 10, 10, 10, 10, 10 | 5 | 10.00 | 10, 10, 10, 10, 10 |
+| 11 | 5 | 10.40 | 10, 10, 10, 12, 10 | 5 | 11.20 | 10, 12, 12, 12, 10 |
+| 12 | 5 | 8.00 | 5, 10, 10, 5, 10 | 5 | 9.00 | 5, 10, 10, 10, 10 |
+| 13 | 5 | 10.00 | 10, 10, 10, 10, 10 | 5 | 10.00 | 10, 10, 10, 10, 10 |
+| 14 | 5 | 16.00 | 20, 10, 10, 20, 20 | 5 | 16.00 | 20, 10, 10, 20, 20 |
+| 15 | 5 | 0.00 | 0, 0, 0, 0, 0 | 5 | 0.00 | 0, 0, 0, 0, 0 |
+| 16 | 5 | 7.20 | 5, 6, 10, 5, 10 | 5 | 9.00 | 5, 10, 10, 10, 10 |
+| 17 | 5 | 0.00 | 0, 0, 0, 0, 0 | 5 | 0.00 | 0, 0, 0, 0, 0 |
+| 18 | 5 | 10.00 | 10, 10, 10, 10, 10 | 5 | 10.00 | 10, 10, 10, 10, 10 |
+| 19 | 5 | 10.00 | 10, 10, 10, 10, 10 | 5 | 10.00 | 10, 10, 10, 10, 10 |
+
+Single random directions can also move the answer, which is why the comparison uses 20 of them.
+
 ## Which pre-written reading applies
 
 The plan (section 7) fixed three readings in advance. They are descriptive; none is a confirmatory claim.
