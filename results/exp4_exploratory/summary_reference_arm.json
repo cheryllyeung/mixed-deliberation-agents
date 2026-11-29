@@ -1,0 +1,67 @@
+{
+ "cells": [
+  {
+   "multiplier": "1.6",
+   "planned": 20,
+   "completed": 19,
+   "not_run": 0,
+   "over_limit": 1,
+   "mean": 0.0,
+   "values": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "multiplier": "4.8",
+   "planned": 20,
+   "completed": 19,
+   "not_run": 0,
+   "over_limit": 1,
+   "mean": 18.95,
+   "values": [
+    20,
+    20,
+    20,
+    20,
+    20,
+    0,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20
+   ]
+  }
+ ],
+ "M2: mean at 4.8 minus mean at 1.6": {
+  "estimate": 18.95,
+  "ci_low": 16.84,
+  "ci_high": 20.0
+ }
+}

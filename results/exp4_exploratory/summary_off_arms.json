@@ -1,0 +1,108 @@
+{
+ "vector_sha256": "3c406b1d2ab708c0721dc4d3f968221cbb3d0951ba2363c5084d38b5b6b5f122",
+ "repo_commit": "99849f65813223d0f3a5192e4ad0b0a75e2d5f2d",
+ "cells": [
+  {
+   "multiplier": "1.6",
+   "arm": "N",
+   "n": 100,
+   "unparseable": 0,
+   "mean": 10.0,
+   "share_0": 0.0,
+   "share_10": 1.0,
+   "share_20": 0.0
+  },
+  {
+   "multiplier": "1.6",
+   "arm": "S",
+   "n": 100,
+   "unparseable": 0,
+   "mean": 0.1,
+   "share_0": 0.99,
+   "share_10": 0.01,
+   "share_20": 0.0
+  },
+  {
+   "multiplier": "1.6",
+   "arm": "R",
+   "n": 100,
+   "unparseable": 0,
+   "mean": 10.0,
+   "share_0": 0.1,
+   "share_10": 0.66,
+   "share_20": 0.11
+  },
+  {
+   "multiplier": "4.8",
+   "arm": "N",
+   "n": 100,
+   "unparseable": 0,
+   "mean": 10.0,
+   "share_0": 0.0,
+   "share_10": 1.0,
+   "share_20": 0.0
+  },
+  {
+   "multiplier": "4.8",
+   "arm": "S",
+   "n": 100,
+   "unparseable": 0,
+   "mean": 0.2,
+   "share_0": 0.98,
+   "share_10": 0.02,
+   "share_20": 0.0
+  },
+  {
+   "multiplier": "4.8",
+   "arm": "R",
+   "n": 100,
+   "unparseable": 0,
+   "mean": 10.51,
+   "share_0": 0.1,
+   "share_10": 0.63,
+   "share_20": 0.13
+  }
+ ],
+ "contrasts": [
+  {
+   "multiplier": "1.6",
+   "contrast": "S minus N",
+   "estimate": -9.9,
+   "ci_low": -10.0,
+   "ci_high": -9.7,
+   "n_a": 100,
+   "n_b": 100
+  },
+  {
+   "multiplier": "1.6",
+   "contrast": "S minus R",
+   "estimate": -9.9,
+   "ci_low": -11.9,
+   "ci_high": -7.88,
+   "n_a": 100,
+   "n_b": 100
+  },
+  {
+   "multiplier": "4.8",
+   "contrast": "S minus N",
+   "estimate": -9.8,
+   "ci_low": -10.0,
+   "ci_high": -9.5,
+   "n_a": 100,
+   "n_b": 100
+  },
+  {
+   "multiplier": "4.8",
+   "contrast": "S minus R",
+   "estimate": -10.31,
+   "ci_low": -12.45,
+   "ci_high": -8.14,
+   "n_a": 100,
+   "n_b": 100
+  }
+ ],
+ "checks": {
+  "M1 at 1.6: share of arm N giving exactly 10": 1.0,
+  "M1 at 4.8: share of arm N giving exactly 10": 1.0
+ }
+}
