@@ -998,3 +998,30 @@ model is not the DeepInfra endpoint of Exp. 1, 2, 3 and 5.
 seeds of the local pilot are generation seeds 0 to 11, not 0 to 4: the reasoning-on states used seeds 0 to 11
 at multiplier 1.6 (seed 2 hit the 4,000-token limit and was skipped), and the steering grid used seeds 0 to 4.
 D15 names no seeds; the first version of `notes/exp4_exploratory_plan.md` said 0 to 4 and is corrected.
+
+## D16. Git history rewritten to remove one pilot log; two recorded commit hashes changed
+
+**Date.** 11 Dec 2026, before the repository was made public.
+
+**What.** The file `runs/pilot/exp5_gate_20261128.log` contained tracebacks with absolute paths of the machine
+the runs were made on. It was removed from every commit that held it. The file was first added in commit
+`4159476` (28 Nov 2026), so that commit and the eleven after it were rewritten and have new hashes. No other
+file was changed by the rewrite: at every rewritten commit the tree is the old tree without that one file.
+
+**Not changed.** The tags `v1.0-frozen` (`dd9b5b1`) and `exp5-frozen` (`927614e`). Both commits are older than
+`4159476`, keep their hashes, and are still ancestors of `main`. prereg.md, prereg_exp5.md, all data, tables
+and results.
+
+**Recorded hashes that now point to rewritten commits.** These values are left as they were written at run
+time and are not edited:
+
+| Where | Old hash (as recorded) | Same commit after the rewrite |
+|---|---|---|
+| `data_manifest_20261128.json`, `results/exp5/run_info.json` | `78a92e0` | `dbe5493` |
+| `notes/exp4_exploratory_plan.md`, `results/exp4_exploratory/` | `99849f6` | `0dd3c8a` |
+
+Full mapping, old to new: `4159476` to `6c2e569`, `78a92e0` to `dbe5493`, `06e3bfd` to `e36f716`, `aabed26` to
+`711d1f5`, `904d880` to `9ae9ca9`, `99849f6` to `0dd3c8a`, `ce6798b` to `130e30b`, `80749c2` to `4fd1eca`,
+`f40591f` to `7007c28`, `495f57c` to `bb964ef`, `8cca331` to `eb0967c`.
+
+**Expected impact.** None on any result. The old hashes can no longer be checked out from the public repository.
