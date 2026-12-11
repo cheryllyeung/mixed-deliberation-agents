@@ -67,7 +67,7 @@ notes/       plan and local pilot notes for the exploratory steering study
 tests/       pytest suite
 prereg.md       pre-registration for Exp. 1 to 3 (binding from the v1.0-frozen tag)
 prereg_exp5.md  pre-registration for Exp. 5 (binding from the exp5-frozen tag)
-deviations.md   every deviation from the pre-registrations (D1 to D15), with sensitivity analyses
+deviations.md   every deviation from the pre-registrations (D1 to D16), with sensitivity analyses
 data_manifest_*.json  SHA-256 checksums of the main-run logs
 ```
 
