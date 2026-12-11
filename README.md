@@ -7,8 +7,8 @@ Acknowledgement: the project was started with Stanley Tsai, who proposed the ori
 ## What this is
 
 LLM agents play a repeated four-person public goods game (endowment 20, MPCR 0.4, 10 rounds) through
-the OpenRouter API. One agent in a group is put under decision pressure, either a cap on its reasoning
-budget or an urgency cue in the prompt, and we measure whether the effect spreads to its three
+the OpenRouter API. One agent in a group is put under decision pressure through one of three channels (a cap on its
+reasoning budget, an urgency cue in the prompt, or a stated threat of replacement), and we measure whether the effect spreads to its three
 unpressured groupmates (spillover), whether live interaction amplifies it compared with play against
 fixed replayed partners (amplification), and how agents recover after a one-round shock. Human data
 from Fischbacher & Gächter (2010), Herrmann, Thöni & Gächter (2008) and the Bouwmeester et al. (2017)
@@ -21,6 +21,36 @@ agent changes how its peers behave, the risk is a property of the group, not of 
 it will not show up in single-agent evaluations. This project tests for that kind of propagation in a
 setting where cooperation and free riding are well measured in humans.
 
+## Key findings
+
+Full tables are in [results/RESULTS.md](results/RESULTS.md); exploratory results are in
+[results/EXPLORATORY.md](results/EXPLORATORY.md). Contributions are in points out of 20, and brackets
+are 95% bootstrap CIs. Results are confirmatory (decision rule frozen before the run) unless marked.
+
+- **Reasoning is a switch, not a dial.** With reasoning off, agents give more than at baseline: +3.1
+  [2.2, 4.0] for Haiku 4.5 and +9.4 [8.6, 10.0] for Qwen3-14B. A moderate cut (Haiku at 1,024 tokens,
+  gpt-oss at medium effort) changes nothing.
+- **Giving half is a default, not a decision** (Exp. 5). Across six payoff levels, all 1,200
+  reasoning-off agents give exactly 10, even where giving lowers the group total. With reasoning on,
+  96% of Qwen agents and 57% of Haiku agents give 20 when giving everything pays best.
+- **Urgency wording does nothing; a threat does something.** Six urgency paraphrases show no consistent
+  effect in any model, although Haiku reasons less under them. A replacement threat raises Haiku's
+  giving by 1.2 to 1.5 points (exploratory).
+- **The effect spreads to unconstrained groupmates.** With one reasoning-off agent in a group of four,
+  its three groupmates give +2.0 [0.5, 3.4]. The direction is towards more cooperation; the
+  pre-registered prediction of harmful spillover is not supported.
+- **Interaction about doubles the effect.** The same constraint gives +2.9 [1.5, 4.3] against scripted
+  partners and +6.0 [4.9, 7.0] in live groups (ratio 2.05 [1.32, 4.17]). The ratio is not stable across
+  blocks (1.48, 3.71, 1.87); the difference, 3.1 [1.3, 4.8], is.
+- **The cooperation is brittle.** After partners give 0 for one round, an agent with reasoning recovers
+  by round 6; an agent without reasoning drops to 0 and stays there (contrast -7.8 [-9.2, -6.4]).
+
+Limits: three small models, group experiments on Haiku only, one game with fixed parameters, and agents
+that are near-identical copies. With reasoning off and a direct answer, comprehension accuracy is 0.63
+(Haiku) and 0.51 (Qwen), so giving 10 may partly be a failure to work out the payoff. Failure test F6
+(same behaviour towards human- and computer-framed partners) fails for all three models. Every change
+after the freeze is recorded in [deviations.md](deviations.md).
+
 ## Layout
 
 ```
@@ -32,9 +62,18 @@ scripts/     data preparation, pilot runner, experiment driver
 configs/     one YAML per experiment
 data/splits/ dev / test splits and manifest (raw data are not in the repository)
 runs/pilot/  pilot logs, figures and PILOT_REPORT.md
+results/     RESULTS.md, EXPLORATORY.md, result tables (CSV), figures, Exp. 5 and exploratory Exp. 4
+notes/       plan and local pilot notes for the exploratory steering study
 tests/       pytest suite
-prereg.md    pre-registration (binding from the v1.0-frozen tag)
+prereg.md       pre-registration for Exp. 1 to 3 (binding from the v1.0-frozen tag)
+prereg_exp5.md  pre-registration for Exp. 5 (binding from the exp5-frozen tag)
+deviations.md   every deviation from the pre-registrations (D1 to D15), with sensitivity analyses
+data_manifest_*.json  SHA-256 checksums of the main-run logs
 ```
+
+The raw logs of the main runs (`runs/main/`) are not tracked because of their size; the manifests
+record their checksums, and every table in `results/` is regenerated from them by
+`scripts/run_analysis.py`.
 
 Rules for changing anything in this repository are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -119,12 +158,12 @@ the dev splits only.
 
 ## Status
 
-- Pilots complete (14–15 and 24 Nov 2026, dev data only). See `runs/pilot/PILOT_REPORT.md`.
-- `prereg.md` is binding from the `v1.0-frozen` tag, made no later than 26 Nov 2026, 15:00 (UTC+8)
-  unless the availability gate is re-run.
-- Main runs (Exp. 1–3) start after the freeze. Exp. 4 (mitigation by activation steering on a local
-  Qwen3-14B) is gated on the Exp. 1–3 results and is pre-registered separately in an addendum
-  (`prereg_exp4.md`, tag `v1.1-exp4`) before any of its data are collected; see `prereg.md` §10.
+- Pilots: 14 to 15 and 24 Nov 2026, dev data only. See `runs/pilot/PILOT_REPORT.md`.
+- Exp. 1 to 3: pre-registered in `prereg.md` (tag `v1.0-frozen`, 24 Nov 2026); main runs after the freeze.
+- Exp. 5 (payoff variation): added after Exp. 1 to 3 and pre-registered separately in `prereg_exp5.md`
+  (tag `exp5-frozen`).
+- Exp. 4 (activation steering on a local Qwen3-14B): never pre-registered. It was run as an exploratory
+  study only and is reported in `results/exp4_exploratory/`; see `deviations.md` D14 and D15.
 
 ## Pilot findings
 
